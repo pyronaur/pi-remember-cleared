@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { registerPiFzfpCompatibility } from "../src/pi-fzfp-compat.ts";
 import {
 	buildRememberClearedEditorFactory,
 	enhanceEditorWithRememberCleared,
@@ -41,6 +42,33 @@ class FakeEditor {
 	invalidate() {
 		this.renderCalls += 1;
 	}
+}
+
+function createFakeEventBus() {
+	const handlers = new Map();
+
+	return {
+		on(channel, handler) {
+			const channelHandlers = handlers.get(channel) ?? [];
+			channelHandlers.push(handler);
+			handlers.set(channel, channelHandlers);
+			return () => {
+				const current = handlers.get(channel) ?? [];
+				handlers.set(channel, current.filter((item) => item !== handler));
+			};
+		},
+		emit(channel, data) {
+			for (const handler of handlers.get(channel) ?? []) {
+				handler(data);
+			}
+		},
+	};
+}
+
+function createFakePi() {
+	return {
+		events: createFakeEventBus(),
+	};
 }
 
 void test("clear remembers non-empty input before invoking the clear action", () => {
@@ -114,4 +142,35 @@ void test("remembered editor composition keeps the previous factory available to
 	});
 
 	assert.equal(installedFactory, previousFactory);
+});
+
+void test("pi-fzfp handshake keeps remember-cleared as editor owner and wraps autocomplete", () => {
+	const pi = createFakePi();
+	let capturedWrapAutocomplete;
+	registerPiFzfpCompatibility(pi, (nextWrapAutocomplete) => {
+		capturedWrapAutocomplete = nextWrapAutocomplete;
+	});
+
+	let acked = false;
+	pi.events.emit("pi-fzfp:check-editor", () => {
+		acked = true;
+	});
+
+	const providerWrapper = (provider) => ({ wrappedFrom: provider });
+	pi.events.emit("pi-fzfp:provider", providerWrapper);
+
+	assert.equal(acked, true);
+	assert.equal(capturedWrapAutocomplete, providerWrapper);
+
+	const installedFactory = buildRememberClearedEditorFactory(undefined, capturedWrapAutocomplete);
+
+	const editor = installedFactory(
+		{ requestRender() {} },
+		{ borderColor: (text) => text, selectList: {} },
+		{ matches: () => false },
+	);
+	const provider = { complete: () => [] };
+	editor.setAutocompleteProvider(provider);
+
+	assert.deepEqual(editor.autocompleteProvider, { wrappedFrom: provider });
 });

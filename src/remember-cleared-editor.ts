@@ -1,5 +1,6 @@
 import { CustomEditor, type KeybindingsManager } from "@mariozechner/pi-coding-agent";
-import type { EditorTheme, TUI } from "@mariozechner/pi-tui";
+import type { AutocompleteProvider, EditorTheme, TUI } from "@mariozechner/pi-tui";
+import type { WrapAutocomplete } from "./pi-fzfp-compat.js";
 import type { SessionEditorComponentFactory } from "./session-editor-component.js";
 
 type RememberClearedEditor = {
@@ -8,6 +9,15 @@ type RememberClearedEditor = {
 	addToHistory: (text: string) => void;
 	setText: (text: string) => void;
 	actionHandlers: Map<string, () => void>;
+};
+
+type AutocompleteCapableEditor = RememberClearedEditor & {
+	setAutocompleteProvider: (provider: AutocompleteProvider) => void;
+};
+
+type RememberClearedEditorOptions = {
+	keybindings: KeybindingsManager;
+	wrapAutocomplete: WrapAutocomplete | undefined;
 };
 
 const ENHANCED = Symbol("remember-cleared-enhanced");
@@ -56,9 +66,37 @@ function getRequestRender(editor: unknown): (() => void) | undefined {
 function createRememberClearedEditor(
 	tui: TUI,
 	theme: EditorTheme,
-	keybindings: KeybindingsManager,
+	options: RememberClearedEditorOptions,
 ): CustomEditor {
-	return enhanceEditorWithRememberCleared(new CustomEditor(tui, theme, keybindings), keybindings);
+	return enhanceEditorWithRememberCleared(
+		new CustomEditor(tui, theme, options.keybindings),
+		options.keybindings,
+		options.wrapAutocomplete,
+	);
+}
+
+function isAutocompleteCapableEditor(
+	editor: RememberClearedEditor,
+): editor is AutocompleteCapableEditor {
+	if (!("setAutocompleteProvider" in editor)) {
+		return false;
+	}
+
+	return typeof editor.setAutocompleteProvider === "function";
+}
+
+function wrapEditorAutocomplete(
+	editor: RememberClearedEditor,
+	wrapAutocomplete?: WrapAutocomplete,
+): void {
+	if (!wrapAutocomplete || !isAutocompleteCapableEditor(editor)) {
+		return;
+	}
+
+	const baseSetAutocompleteProvider = editor.setAutocompleteProvider.bind(editor);
+	editor.setAutocompleteProvider = (provider: AutocompleteProvider) => {
+		baseSetAutocompleteProvider(wrapAutocomplete(provider));
+	};
 }
 
 function isRememberClearedEditor(editor: unknown): editor is RememberClearedEditor {
@@ -87,23 +125,25 @@ function isRememberClearedEditor(editor: unknown): editor is RememberClearedEdit
 
 export function buildRememberClearedEditorFactory(
 	previousFactory: SessionEditorComponentFactory | undefined,
+	wrapAutocomplete?: WrapAutocomplete,
 ): SessionEditorComponentFactory {
 	return (tui: TUI, theme: EditorTheme, keybindings: KeybindingsManager) => {
 		const editor = previousFactory?.(tui, theme, keybindings);
 		if (isRememberClearedEditor(editor)) {
-			return enhanceEditorWithRememberCleared(editor, keybindings);
+			return enhanceEditorWithRememberCleared(editor, keybindings, wrapAutocomplete);
 		}
 		if (editor) {
 			return editor;
 		}
 
-		return createRememberClearedEditor(tui, theme, keybindings);
+		return createRememberClearedEditor(tui, theme, { keybindings, wrapAutocomplete });
 	};
 }
 
 export function enhanceEditorWithRememberCleared<TEditor extends RememberClearedEditor>(
 	editor: TEditor,
 	keybindings: Pick<KeybindingsManager, "matches">,
+	wrapAutocomplete?: WrapAutocomplete,
 ): TEditor {
 	const enhancedEditor: EnhancedEditor<TEditor> = editor;
 	if (enhancedEditor[ENHANCED]) {
@@ -111,6 +151,7 @@ export function enhanceEditorWithRememberCleared<TEditor extends RememberCleared
 	}
 
 	enhancedEditor[ENHANCED] = true;
+	wrapEditorAutocomplete(editor, wrapAutocomplete);
 	const baseHandleInput = editor.handleInput.bind(editor);
 	const requestRender = getRequestRender(editor);
 	editor.handleInput = (data: string) => {
