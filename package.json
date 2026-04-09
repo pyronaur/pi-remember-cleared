@@ -1,0 +1,35 @@
+{
+	"name": "pi-remember-cleared",
+	"private": true,
+	"type": "module",
+	"description": "Pi extension that keeps cleared editor input in history.",
+	"keywords": ["pi-package"],
+	"pi": {
+		"extensions": ["./src/index.ts"]
+	},
+	"scripts": {
+		"test": "node --experimental-strip-types --test test/**/*.test.mjs",
+		"typecheck": "tsc --noEmit",
+		"lint": "oxlint --type-aware --tsconfig tsconfig.json .",
+		"format": "dprint fmt",
+		"format:check": "dprint check",
+		"dupes": "jscpd --config .jscpd.json .",
+		"unused": "knip"
+	},
+	"peerDependencies": {
+		"@mariozechner/pi-coding-agent": "*",
+		"@mariozechner/pi-tui": "*"
+	},
+	"devDependencies": {
+		"@mariozechner/pi-coding-agent": "latest",
+		"@mariozechner/pi-tui": "latest",
+		"@types/node": "latest",
+		"dprint": "latest",
+		"jscpd": "latest",
+		"knip": "latest",
+		"oxlint": "latest",
+		"oxlint-plugin-inhuman": "latest",
+		"oxlint-tsgolint": "latest",
+		"typescript": "latest"
+	}
+}
