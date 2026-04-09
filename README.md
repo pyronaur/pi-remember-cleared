@@ -12,6 +12,7 @@
 
 - `pi-remember-cleared` participates in `pi-fzfp`'s editor handshake so both packages can run together.
 - When `pi-remember-cleared` owns the editor, it applies `pi-fzfp`'s autocomplete wrapper to preserve fuzzy `@file` matching.
+- `pi-remember-cleared` also composes through the shared session editor store used by `@siddr/pi-shared-qna` extensions such as `pi-skillrefs`.
 
 ## Development
 

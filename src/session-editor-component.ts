@@ -10,7 +10,7 @@ type SessionEditorComponentContext = {
 	};
 };
 
-const STORE_KEY = Symbol.for("pi-remember-cleared/session-editor-component/store");
+const STORE_KEY = Symbol.for("@siddr/pi-shared-qna/session-editor-component/store");
 
 type SessionEditorComponentStore = {
 	rememberedSessionEditorComponents: Map<string, SessionEditorComponentFactory>;

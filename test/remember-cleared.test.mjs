@@ -7,6 +7,8 @@ import {
 } from "../src/remember-cleared-editor.ts";
 import { composeRememberedSessionEditorComponent } from "../src/session-editor-component.ts";
 
+const SHARED_STORE_KEY = Symbol.for("@siddr/pi-shared-qna/session-editor-component/store");
+
 class FakeEditor {
 	text = "";
 	history = [];
@@ -69,6 +71,23 @@ function createFakePi() {
 	return {
 		events: createFakeEventBus(),
 	};
+}
+
+function clearSharedStore() {
+	delete globalThis[SHARED_STORE_KEY];
+}
+
+function rememberSharedFactory(ctx, factory) {
+	const globalState = globalThis;
+	if (!globalState[SHARED_STORE_KEY]) {
+		globalState[SHARED_STORE_KEY] = {
+			rememberedSessionEditorComponents: new Map(),
+		};
+	}
+
+	const sessionFile = ctx.sessionManager?.getSessionFile?.();
+	const key = sessionFile ? `session:${sessionFile}` : `cwd:${ctx.cwd ?? process.cwd()}`;
+	globalState[SHARED_STORE_KEY].rememberedSessionEditorComponents.set(key, factory);
 }
 
 void test("clear remembers non-empty input before invoking the clear action", () => {
@@ -142,6 +161,33 @@ void test("remembered editor composition keeps the previous factory available to
 	});
 
 	assert.equal(installedFactory, previousFactory);
+});
+
+void test("remembered editor composition sees factories from the shared qna store", () => {
+	clearSharedStore();
+
+	let installedFactory;
+	const previousFactory = () => new FakeEditor();
+	const ctx = {
+		cwd: "/tmp/pi-remember-cleared-test-shared",
+		sessionManager: {
+			getSessionFile: () => "/tmp/pi-remember-cleared-test-shared/session.jsonl",
+		},
+		ui: {
+			setEditorComponent: (factory) => {
+				installedFactory = factory;
+			},
+		},
+	};
+
+	rememberSharedFactory(ctx, previousFactory);
+	composeRememberedSessionEditorComponent(ctx, (rememberedFactory) => {
+		assert.equal(rememberedFactory, previousFactory);
+		return previousFactory;
+	});
+
+	assert.equal(installedFactory, previousFactory);
+	clearSharedStore();
 });
 
 void test("pi-fzfp handshake keeps remember-cleared as editor owner and wraps autocomplete", () => {
