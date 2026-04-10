@@ -243,6 +243,7 @@ void test("startup bootstrap injects remembered draft history without reordering
 			{ kind: "submitted", text: "D" },
 			{ kind: "cut", text: "E" },
 		],
+		suppressSubmittedReplay: true,
 	});
 
 	factory({}, {}, { matches: () => false });
@@ -265,6 +266,21 @@ void test("startup bootstrap seeds history immediately when only drafts were rem
 	factory({}, {}, { matches: () => false });
 
 	assert.deepEqual(editor.history, ["draft two", "draft one"]);
+	assert.equal(editor.historyIndex, -1);
+});
+
+void test("reload bootstrap seeds submitted history even when Pi does not replay populateHistory", () => {
+	const editor = new FakeEditor();
+	const factory = buildRememberClearedEditorFactory(() => editor, {
+		bootstrapHistory: [
+			{ kind: "submitted", text: "first prompt" },
+			{ kind: "submitted", text: "second prompt" },
+		],
+	});
+
+	factory({}, {}, { matches: () => false });
+
+	assert.deepEqual(editor.history, ["second prompt", "first prompt"]);
 	assert.equal(editor.historyIndex, -1);
 });
 

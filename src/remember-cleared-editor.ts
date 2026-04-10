@@ -16,18 +16,19 @@ type AutocompleteCapableEditor = RememberClearedEditor & {
 	setAutocompleteProvider: (provider: AutocompleteProvider) => void;
 };
 
-type RememberClearedEditorOptions = {
-	keybindings: KeybindingsManager;
+type RememberClearedBehaviorOptions = {
 	wrapAutocomplete?: WrapAutocomplete | undefined;
 	onRemember?: ((text: string, source: PromptHistorySource) => void) | undefined;
 	bootstrapHistory?: PromptRecallEntry[] | undefined;
+	suppressSubmittedReplay?: boolean | undefined;
 };
 
-type BuildRememberClearedEditorOptions = {
-	wrapAutocomplete?: WrapAutocomplete | undefined;
+type RememberClearedEditorOptions = RememberClearedBehaviorOptions & {
+	keybindings: KeybindingsManager;
+};
+
+type BuildRememberClearedEditorOptions = RememberClearedBehaviorOptions & {
 	onEnhance?: ((editor: RememberClearedEditor) => void) | undefined;
-	onRemember?: ((text: string, source: PromptHistorySource) => void) | undefined;
-	bootstrapHistory?: PromptRecallEntry[] | undefined;
 };
 
 const ENHANCED = Symbol("remember-cleared-enhanced");
@@ -45,11 +46,7 @@ type HistoryCapableEditor = RememberClearedEditor & {
 	historyIndex: number;
 };
 
-type EnhanceRememberClearedOptions = {
-	wrapAutocomplete?: WrapAutocomplete | undefined;
-	onRemember?: ((text: string, source: PromptHistorySource) => void) | undefined;
-	bootstrapHistory?: PromptRecallEntry[] | undefined;
-};
+type EnhanceRememberClearedOptions = RememberClearedBehaviorOptions;
 
 function createRememberClearedEditor(
 	tui: TUI,
@@ -63,6 +60,7 @@ function createRememberClearedEditor(
 			wrapAutocomplete: options.wrapAutocomplete,
 			onRemember: options.onRemember,
 			bootstrapHistory: options.bootstrapHistory,
+			suppressSubmittedReplay: options.suppressSubmittedReplay,
 		},
 	);
 }
@@ -139,6 +137,7 @@ function setHistory(editor: RememberClearedEditor, history: string[]): void {
 function bootstrapHistory(
 	editor: RememberClearedEditor,
 	history: PromptRecallEntry[] | undefined,
+	suppressSubmittedReplay = false,
 ): void {
 	if (!history?.length) {
 		return;
@@ -148,50 +147,29 @@ function bootstrapHistory(
 		return;
 	}
 
-	const submitCount = history.filter((entry) => entry.kind === "submitted").length;
-	if (submitCount === 0) {
-		setHistory(editor, history.map((entry) => entry.text).slice().reverse());
+	setHistory(editor, history.map((entry) => entry.text).slice().reverse());
+
+	const replayedSubmitted = history
+		.filter((entry) => entry.kind === "submitted")
+		.map((entry) => entry.text);
+	if (!suppressSubmittedReplay || replayedSubmitted.length === 0) {
 		return;
 	}
 
 	const baseAddToHistory = editor.addToHistory.bind(editor);
 	let index = 0;
-	let remainingSubmits = submitCount;
 	editor.addToHistory = (text: string) => {
-		while (index < history.length) {
-			const entry = history[index];
-			if (!entry || entry.kind === "submitted") {
-				break;
+		const current = replayedSubmitted[index];
+		if (current === text.trim()) {
+			index += 1;
+			if (index >= replayedSubmitted.length) {
+				editor.addToHistory = baseAddToHistory;
 			}
-
-			baseAddToHistory(entry.text);
-			index += 1;
-		}
-
-		baseAddToHistory(text);
-		const current = history[index];
-
-		if (current?.kind === "submitted" && current.text === text.trim()) {
-			index += 1;
-			remainingSubmits -= 1;
-		}
-
-		if (remainingSubmits > 0) {
 			return;
 		}
 
-		while (index < history.length) {
-			const entry = history[index];
-			if (!entry) {
-				break;
-			}
-
-			baseAddToHistory(entry.text);
-			index += 1;
-		}
-
-		editor.historyIndex = -1;
 		editor.addToHistory = baseAddToHistory;
+		baseAddToHistory(text);
 	};
 }
 
@@ -209,6 +187,7 @@ function buildRememberClearedEditorFactoryImpl(
 					wrapAutocomplete: options.wrapAutocomplete,
 					onRemember: options.onRemember,
 					bootstrapHistory: options.bootstrapHistory,
+					suppressSubmittedReplay: options.suppressSubmittedReplay,
 				},
 			);
 			options.onEnhance?.(enhancedEditor);
@@ -223,6 +202,7 @@ function buildRememberClearedEditorFactoryImpl(
 			wrapAutocomplete: options.wrapAutocomplete,
 			onRemember: options.onRemember,
 			bootstrapHistory: options.bootstrapHistory,
+			suppressSubmittedReplay: options.suppressSubmittedReplay,
 		});
 		if (isRememberClearedEditor(createdEditor)) {
 			options.onEnhance?.(createdEditor);
@@ -246,7 +226,7 @@ function enhanceEditorWithRememberClearedImpl<TEditor extends RememberClearedEdi
 		onRemember: options.onRemember,
 	};
 	wrapEditorAutocomplete(editor, options.wrapAutocomplete);
-	bootstrapHistory(editor, options.bootstrapHistory);
+	bootstrapHistory(editor, options.bootstrapHistory, options.suppressSubmittedReplay);
 	const baseHandleInput = editor.handleInput.bind(editor);
 	const requestRender = getRequestRender(editor);
 	editor.handleInput = (data: string) => {

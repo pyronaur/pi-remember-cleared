@@ -38,6 +38,7 @@ function installRememberClearedEditor(
 		setEditor: (editor: RememberClearedEditor) => void;
 		wrapAutocomplete?: WrapAutocomplete | undefined;
 		onRemember?: RememberInput | undefined;
+		suppressSubmittedReplay?: boolean | undefined;
 	},
 ): void {
 	const bootstrapHistory = ctx.sessionManager
@@ -52,6 +53,7 @@ function installRememberClearedEditor(
 			onEnhance: options.setEditor,
 			onRemember: options.onRemember,
 			bootstrapHistory,
+			suppressSubmittedReplay: options.suppressSubmittedReplay,
 		});
 	});
 }
@@ -70,7 +72,7 @@ export default function piInputErgonomics(pi: ExtensionAPI): void {
 		wrapAutocomplete = nextWrapAutocomplete;
 	});
 
-	pi.on("session_start", (_event, ctx) => {
+	pi.on("session_start", (event, ctx) => {
 		editor = undefined;
 		const sessionSettings = loadPiInputErgonomicsSettings(ctx.cwd);
 		const onRemember: RememberInput | undefined = sessionSettings.inputSaveInSession
@@ -84,6 +86,7 @@ export default function piInputErgonomics(pi: ExtensionAPI): void {
 			},
 			wrapAutocomplete,
 			onRemember,
+			suppressSubmittedReplay: event.reason !== "reload",
 		});
 	});
 
