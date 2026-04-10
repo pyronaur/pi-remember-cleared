@@ -2,48 +2,68 @@ import {
 	copyToClipboard,
 	type ExtensionAPI,
 	type ExtensionUIContext,
+	type SessionEntry,
 } from "@mariozechner/pi-coding-agent";
-import { registerPromptLeaderActions } from "./leader-prompt-actions.ts";
+import { registerPromptCutShortcut } from "./cut-shortcut.ts";
 import type { WrapAutocomplete } from "./pi-fzfp-compat.ts";
 import { registerPiFzfpCompatibility } from "./pi-fzfp-compat.ts";
+import {
+	getPromptRecallEntries,
+	PROMPT_HISTORY_ENTRY_TYPE,
+	type PromptHistorySource,
+} from "./prompt-history.ts";
 import {
 	buildRememberClearedEditorFactory,
 	type RememberClearedEditor,
 } from "./remember-cleared-editor.ts";
 import { composeRememberedSessionEditorComponent } from "./session-editor-component.ts";
+import { loadPiInputErgonomicsSettings } from "./settings.ts";
 
 type RememberClearedContext = {
 	cwd?: string;
 	sessionManager?: {
+		getBranch?: () => SessionEntry[];
+		getEntries: () => SessionEntry[];
 		getSessionFile?: () => string | undefined;
 		getSessionId?: () => string | undefined;
 	};
 	ui: Pick<ExtensionUIContext, "setEditorComponent">;
 };
 
+type RememberInput = (text: string, source: PromptHistorySource) => void;
+
 function installRememberClearedEditor(
 	ctx: RememberClearedContext,
-	setEditor: (editor: RememberClearedEditor) => void,
-	wrapAutocomplete?: WrapAutocomplete,
+	options: {
+		setEditor: (editor: RememberClearedEditor) => void;
+		wrapAutocomplete?: WrapAutocomplete | undefined;
+		onRemember?: RememberInput | undefined;
+	},
 ): void {
+	const bootstrapHistory = ctx.sessionManager
+		? getPromptRecallEntries(ctx.sessionManager, {
+			includeRemembered: Boolean(options.onRemember),
+		})
+		: undefined;
+
 	composeRememberedSessionEditorComponent(ctx, (previousFactory) => {
 		return buildRememberClearedEditorFactory(previousFactory, {
-			wrapAutocomplete,
-			onEnhance: setEditor,
+			wrapAutocomplete: options.wrapAutocomplete,
+			onEnhance: options.setEditor,
+			onRemember: options.onRemember,
+			bootstrapHistory,
 		});
 	});
 }
 
 export default function piInputErgonomics(pi: ExtensionAPI): void {
+	const settings = loadPiInputErgonomicsSettings(process.cwd());
 	let wrapAutocomplete: WrapAutocomplete | undefined;
-	let cwd: string | undefined;
 	let editor: RememberClearedEditor | undefined;
-	let ui: Pick<ExtensionUIContext, "getEditorText" | "notify" | "setEditorText"> | undefined;
-	registerPromptLeaderActions(pi, {
+	registerPromptCutShortcut(pi, {
+		cutKey: settings.cutKey,
 		copyText: copyToClipboard,
-		getCwd: () => cwd,
 		getEditor: () => editor,
-		getUi: () => ui,
 	});
 
 	registerPiFzfpCompatibility(pi, (nextWrapAutocomplete) => {
@@ -51,17 +71,23 @@ export default function piInputErgonomics(pi: ExtensionAPI): void {
 	});
 
 	pi.on("session_start", (_event, ctx) => {
-		cwd = ctx.cwd;
 		editor = undefined;
-		ui = ctx.ui;
-		installRememberClearedEditor(ctx, (nextEditor) => {
-			editor = nextEditor;
-		}, wrapAutocomplete);
+		const sessionSettings = loadPiInputErgonomicsSettings(ctx.cwd);
+		const onRemember: RememberInput | undefined = sessionSettings.inputSaveInSession
+			? (text, source) => {
+				pi.appendEntry(PROMPT_HISTORY_ENTRY_TYPE, { text, source });
+			}
+			: undefined;
+		installRememberClearedEditor(ctx, {
+			setEditor: (nextEditor) => {
+				editor = nextEditor;
+			},
+			wrapAutocomplete,
+			onRemember,
+		});
 	});
 
 	pi.on("session_shutdown", () => {
-		cwd = undefined;
 		editor = undefined;
-		ui = undefined;
 	});
 }

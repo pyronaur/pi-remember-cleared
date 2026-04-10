@@ -1,6 +1,7 @@
 import { CustomEditor, type KeybindingsManager } from "@mariozechner/pi-coding-agent";
 import type { AutocompleteProvider, EditorTheme, TUI } from "@mariozechner/pi-tui";
 import type { WrapAutocomplete } from "./pi-fzfp-compat.ts";
+import type { PromptHistorySource, PromptRecallEntry } from "./prompt-history.ts";
 import type { SessionEditorComponentFactory } from "./session-editor-component.ts";
 
 export type RememberClearedEditor = {
@@ -17,18 +18,37 @@ type AutocompleteCapableEditor = RememberClearedEditor & {
 
 type RememberClearedEditorOptions = {
 	keybindings: KeybindingsManager;
-	wrapAutocomplete: WrapAutocomplete | undefined;
+	wrapAutocomplete?: WrapAutocomplete | undefined;
+	onRemember?: ((text: string, source: PromptHistorySource) => void) | undefined;
+	bootstrapHistory?: PromptRecallEntry[] | undefined;
 };
 
 type BuildRememberClearedEditorOptions = {
 	wrapAutocomplete?: WrapAutocomplete | undefined;
 	onEnhance?: ((editor: RememberClearedEditor) => void) | undefined;
+	onRemember?: ((text: string, source: PromptHistorySource) => void) | undefined;
+	bootstrapHistory?: PromptRecallEntry[] | undefined;
 };
 
 const ENHANCED = Symbol("remember-cleared-enhanced");
+const REMEMBER_CALLBACKS = Symbol("remember-cleared-callbacks");
 
 type EnhancedEditor<TEditor extends RememberClearedEditor> = TEditor & {
 	[ENHANCED]?: boolean;
+	[REMEMBER_CALLBACKS]?: {
+		onRemember?: ((text: string, source: PromptHistorySource) => void) | undefined;
+	};
+};
+
+type HistoryCapableEditor = RememberClearedEditor & {
+	history: string[];
+	historyIndex: number;
+};
+
+type EnhanceRememberClearedOptions = {
+	wrapAutocomplete?: WrapAutocomplete | undefined;
+	onRemember?: ((text: string, source: PromptHistorySource) => void) | undefined;
+	bootstrapHistory?: PromptRecallEntry[] | undefined;
 };
 
 function createRememberClearedEditor(
@@ -39,7 +59,11 @@ function createRememberClearedEditor(
 	return enhanceEditorWithRememberCleared(
 		new CustomEditor(tui, theme, options.keybindings),
 		options.keybindings,
-		options.wrapAutocomplete,
+		{
+			wrapAutocomplete: options.wrapAutocomplete,
+			onRemember: options.onRemember,
+			bootstrapHistory: options.bootstrapHistory,
+		},
 	);
 }
 
@@ -91,17 +115,101 @@ function isRememberClearedEditor(editor: unknown): editor is RememberClearedEdit
 	return true;
 }
 
-export function buildRememberClearedEditorFactory(
+function isHistoryCapableEditor(editor: RememberClearedEditor): editor is HistoryCapableEditor {
+	if (!("history" in editor) || !Array.isArray(editor.history)) {
+		return false;
+	}
+
+	if (!("historyIndex" in editor) || typeof editor.historyIndex !== "number") {
+		return false;
+	}
+
+	return true;
+}
+
+function setHistory(editor: RememberClearedEditor, history: string[]): void {
+	if (!isHistoryCapableEditor(editor)) {
+		return;
+	}
+
+	editor.history = [...history];
+	editor.historyIndex = -1;
+}
+
+function bootstrapHistory(
+	editor: RememberClearedEditor,
+	history: PromptRecallEntry[] | undefined,
+): void {
+	if (!history?.length) {
+		return;
+	}
+
+	if (!isHistoryCapableEditor(editor)) {
+		return;
+	}
+
+	const submitCount = history.filter((entry) => entry.kind === "submitted").length;
+	if (submitCount === 0) {
+		setHistory(editor, history.map((entry) => entry.text).slice().reverse());
+		return;
+	}
+
+	const baseAddToHistory = editor.addToHistory.bind(editor);
+	let index = 0;
+	let remainingSubmits = submitCount;
+	editor.addToHistory = (text: string) => {
+		while (index < history.length) {
+			const entry = history[index];
+			if (!entry || entry.kind === "submitted") {
+				break;
+			}
+
+			baseAddToHistory(entry.text);
+			index += 1;
+		}
+
+		baseAddToHistory(text);
+		const current = history[index];
+
+		if (current?.kind === "submitted" && current.text === text.trim()) {
+			index += 1;
+			remainingSubmits -= 1;
+		}
+
+		if (remainingSubmits > 0) {
+			return;
+		}
+
+		while (index < history.length) {
+			const entry = history[index];
+			if (!entry) {
+				break;
+			}
+
+			baseAddToHistory(entry.text);
+			index += 1;
+		}
+
+		editor.historyIndex = -1;
+		editor.addToHistory = baseAddToHistory;
+	};
+}
+
+function buildRememberClearedEditorFactoryImpl(
 	previousFactory: SessionEditorComponentFactory | undefined,
 	options: BuildRememberClearedEditorOptions = {},
 ): SessionEditorComponentFactory {
 	return (tui: TUI, theme: EditorTheme, keybindings: KeybindingsManager) => {
 		const editor = previousFactory?.(tui, theme, keybindings);
 		if (isRememberClearedEditor(editor)) {
-			const enhancedEditor = enhanceEditorWithRememberCleared(
+			const enhancedEditor = enhanceEditorWithRememberClearedImpl(
 				editor,
 				keybindings,
-				options.wrapAutocomplete,
+				{
+					wrapAutocomplete: options.wrapAutocomplete,
+					onRemember: options.onRemember,
+					bootstrapHistory: options.bootstrapHistory,
+				},
 			);
 			options.onEnhance?.(enhancedEditor);
 			return enhancedEditor;
@@ -113,6 +221,8 @@ export function buildRememberClearedEditorFactory(
 		const createdEditor = createRememberClearedEditor(tui, theme, {
 			keybindings,
 			wrapAutocomplete: options.wrapAutocomplete,
+			onRemember: options.onRemember,
+			bootstrapHistory: options.bootstrapHistory,
 		});
 		if (isRememberClearedEditor(createdEditor)) {
 			options.onEnhance?.(createdEditor);
@@ -121,10 +231,10 @@ export function buildRememberClearedEditorFactory(
 	};
 }
 
-export function enhanceEditorWithRememberCleared<TEditor extends RememberClearedEditor>(
+function enhanceEditorWithRememberClearedImpl<TEditor extends RememberClearedEditor>(
 	editor: TEditor,
 	keybindings: Pick<KeybindingsManager, "matches">,
-	wrapAutocomplete?: WrapAutocomplete,
+	options: EnhanceRememberClearedOptions = {},
 ): TEditor {
 	const enhancedEditor: EnhancedEditor<TEditor> = editor;
 	if (enhancedEditor[ENHANCED]) {
@@ -132,7 +242,11 @@ export function enhanceEditorWithRememberCleared<TEditor extends RememberCleared
 	}
 
 	enhancedEditor[ENHANCED] = true;
-	wrapEditorAutocomplete(editor, wrapAutocomplete);
+	enhancedEditor[REMEMBER_CALLBACKS] = {
+		onRemember: options.onRemember,
+	};
+	wrapEditorAutocomplete(editor, options.wrapAutocomplete);
+	bootstrapHistory(editor, options.bootstrapHistory);
 	const baseHandleInput = editor.handleInput.bind(editor);
 	const requestRender = getRequestRender(editor);
 	editor.handleInput = (data: string) => {
@@ -141,23 +255,38 @@ export function enhanceEditorWithRememberCleared<TEditor extends RememberCleared
 			return;
 		}
 
-		rememberClearedInput(editor);
-		clearInput(editor, requestRender);
+		rememberAndClearInputImpl(editor, "clear", requestRender);
 	};
 
 	return editor;
 }
 
-export function rememberClearedInput(editor: RememberClearedEditor): void {
-	const text = editor.getText();
-	if (!text.trim()) {
-		return;
+function rememberClearedInput(
+	editor: RememberClearedEditor,
+	source: PromptHistorySource = "clear",
+): string | undefined {
+	const text = editor.getText().trim();
+	if (!text) {
+		return undefined;
 	}
 
 	editor.addToHistory(text);
+	const enhancedEditor: EnhancedEditor<RememberClearedEditor> = editor;
+	enhancedEditor[REMEMBER_CALLBACKS]?.onRemember?.(text, source);
+	return text;
 }
 
-export function clearInput(editor: RememberClearedEditor, requestRender?: () => void): void {
+function rememberAndClearInputImpl(
+	editor: RememberClearedEditor,
+	source: PromptHistorySource = "clear",
+	requestRender?: () => void,
+): string | undefined {
+	const text = rememberClearedInput(editor, source);
+	clearInput(editor, requestRender);
+	return text;
+}
+
+function clearInput(editor: RememberClearedEditor, requestRender?: () => void): void {
 	const clear = editor.actionHandlers.get("app.clear");
 	if (clear) {
 		clear();
@@ -183,4 +312,27 @@ export function getRequestRender(editor: unknown): (() => void) | undefined {
 	}
 
 	return tui.requestRender.bind(tui);
+}
+
+export function buildRememberClearedEditorFactory(
+	previousFactory: SessionEditorComponentFactory | undefined,
+	options: BuildRememberClearedEditorOptions = {},
+): SessionEditorComponentFactory {
+	return buildRememberClearedEditorFactoryImpl(previousFactory, options);
+}
+
+export function enhanceEditorWithRememberCleared<TEditor extends RememberClearedEditor>(
+	editor: TEditor,
+	keybindings: Pick<KeybindingsManager, "matches">,
+	options: EnhanceRememberClearedOptions = {},
+): TEditor {
+	return enhanceEditorWithRememberClearedImpl(editor, keybindings, options);
+}
+
+export function rememberAndClearInput(
+	editor: RememberClearedEditor,
+	source: PromptHistorySource = "clear",
+	requestRender?: () => void,
+): string | undefined {
+	return rememberAndClearInputImpl(editor, source, requestRender);
 }

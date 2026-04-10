@@ -6,36 +6,34 @@
 
 - Press your configured `app.clear` shortcut.
 - If the editor contains non-whitespace text, the extension pushes that text into the editor history first.
-- Pi then clears the editor normally, so the input can be restored with the normal history/dequeue flow.
-- If `pi-leader` is installed, `leader + c` copies the current prompt and `leader + x` copies then clears it.
+- Pi then clears the editor normally, so the input can be restored with the normal Up-history flow.
+- `Ctrl+X` copies the current prompt, clears it, and stores it in the same recall history.
+- Remembered clears and cuts are persisted in the session by default, so they survive Pi restarts without reordering submitted user-message history.
 
 ## Settings
 
-Configure leader keys in `~/.pi/agent/settings.json` or `.pi/settings.json`:
+Configure `pi-input-ergonomics` in `~/.pi/agent/settings.json` or `.pi/settings.json`:
 
 ```json
 {
 	"pi-input-ergonomics": {
-		"leaderKeys": {
-			"copy": "c",
-			"cut": "x"
-		}
+		"cutKey": "ctrl+x",
+		"inputSaveInSession": true
 	}
 }
 ```
 
-Use `"none"` to disable either entry:
+Use `"none"` to disable the cut shortcut:
 
 ```json
 {
 	"pi-input-ergonomics": {
-		"leaderKeys": {
-			"copy": "none",
-			"cut": "x"
-		}
+		"cutKey": "none"
 	}
 }
 ```
+
+Set `"inputSaveInSession": false` to keep clear and cut recall in the live editor history only.
 
 ## Compatibility
 
