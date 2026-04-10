@@ -1,8 +1,8 @@
 {
-	"name": "pi-remember-cleared",
+	"name": "pi-input-ergonomics",
 	"private": true,
 	"type": "module",
-	"description": "Pi extension that keeps cleared editor input in history.",
+	"description": "Pi extension for prompt editor ergonomics.",
 	"keywords": ["pi-package"],
 	"pi": {
 		"extensions": ["./src/index.ts"]

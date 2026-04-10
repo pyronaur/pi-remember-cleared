@@ -1,9 +1,9 @@
 import { CustomEditor, type KeybindingsManager } from "@mariozechner/pi-coding-agent";
 import type { AutocompleteProvider, EditorTheme, TUI } from "@mariozechner/pi-tui";
-import type { WrapAutocomplete } from "./pi-fzfp-compat.js";
-import type { SessionEditorComponentFactory } from "./session-editor-component.js";
+import type { WrapAutocomplete } from "./pi-fzfp-compat.ts";
+import type { SessionEditorComponentFactory } from "./session-editor-component.ts";
 
-type RememberClearedEditor = {
+export type RememberClearedEditor = {
 	handleInput: (data: string) => void;
 	getText: () => string;
 	addToHistory: (text: string) => void;
@@ -20,48 +20,16 @@ type RememberClearedEditorOptions = {
 	wrapAutocomplete: WrapAutocomplete | undefined;
 };
 
+type BuildRememberClearedEditorOptions = {
+	wrapAutocomplete?: WrapAutocomplete | undefined;
+	onEnhance?: ((editor: RememberClearedEditor) => void) | undefined;
+};
+
 const ENHANCED = Symbol("remember-cleared-enhanced");
 
 type EnhancedEditor<TEditor extends RememberClearedEditor> = TEditor & {
 	[ENHANCED]?: boolean;
 };
-
-function rememberClearedInput(editor: RememberClearedEditor): void {
-	const text = editor.getText();
-	if (!text.trim()) {
-		return;
-	}
-
-	editor.addToHistory(text);
-}
-
-function clearInput(editor: RememberClearedEditor, requestRender?: () => void): void {
-	const clear = editor.actionHandlers.get("app.clear");
-	if (clear) {
-		clear();
-		return;
-	}
-
-	editor.setText("");
-	requestRender?.();
-}
-
-function getRequestRender(editor: unknown): (() => void) | undefined {
-	if (!editor || typeof editor !== "object" || !("tui" in editor)) {
-		return undefined;
-	}
-
-	const { tui } = editor;
-	if (!tui || typeof tui !== "object" || !("requestRender" in tui)) {
-		return undefined;
-	}
-
-	if (typeof tui.requestRender !== "function") {
-		return undefined;
-	}
-
-	return tui.requestRender.bind(tui);
-}
 
 function createRememberClearedEditor(
 	tui: TUI,
@@ -125,18 +93,31 @@ function isRememberClearedEditor(editor: unknown): editor is RememberClearedEdit
 
 export function buildRememberClearedEditorFactory(
 	previousFactory: SessionEditorComponentFactory | undefined,
-	wrapAutocomplete?: WrapAutocomplete,
+	options: BuildRememberClearedEditorOptions = {},
 ): SessionEditorComponentFactory {
 	return (tui: TUI, theme: EditorTheme, keybindings: KeybindingsManager) => {
 		const editor = previousFactory?.(tui, theme, keybindings);
 		if (isRememberClearedEditor(editor)) {
-			return enhanceEditorWithRememberCleared(editor, keybindings, wrapAutocomplete);
+			const enhancedEditor = enhanceEditorWithRememberCleared(
+				editor,
+				keybindings,
+				options.wrapAutocomplete,
+			);
+			options.onEnhance?.(enhancedEditor);
+			return enhancedEditor;
 		}
 		if (editor) {
 			return editor;
 		}
 
-		return createRememberClearedEditor(tui, theme, { keybindings, wrapAutocomplete });
+		const createdEditor = createRememberClearedEditor(tui, theme, {
+			keybindings,
+			wrapAutocomplete: options.wrapAutocomplete,
+		});
+		if (isRememberClearedEditor(createdEditor)) {
+			options.onEnhance?.(createdEditor);
+		}
+		return createdEditor;
 	};
 }
 
@@ -165,4 +146,41 @@ export function enhanceEditorWithRememberCleared<TEditor extends RememberCleared
 	};
 
 	return editor;
+}
+
+export function rememberClearedInput(editor: RememberClearedEditor): void {
+	const text = editor.getText();
+	if (!text.trim()) {
+		return;
+	}
+
+	editor.addToHistory(text);
+}
+
+export function clearInput(editor: RememberClearedEditor, requestRender?: () => void): void {
+	const clear = editor.actionHandlers.get("app.clear");
+	if (clear) {
+		clear();
+		return;
+	}
+
+	editor.setText("");
+	requestRender?.();
+}
+
+export function getRequestRender(editor: unknown): (() => void) | undefined {
+	if (!editor || typeof editor !== "object" || !("tui" in editor)) {
+		return undefined;
+	}
+
+	const { tui } = editor;
+	if (!tui || typeof tui !== "object" || !("requestRender" in tui)) {
+		return undefined;
+	}
+
+	if (typeof tui.requestRender !== "function") {
+		return undefined;
+	}
+
+	return tui.requestRender.bind(tui);
 }
