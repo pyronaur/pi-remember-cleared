@@ -51,6 +51,23 @@ async function runOverlay(factory, script) {
 	return await result;
 }
 
+async function renderOverlay(factory, width = 100) {
+	let done;
+	const result = new Promise((resolve) => {
+		done = resolve;
+	});
+	const component = await factory(
+		{ requestRender() {} },
+		createFakeTheme(),
+		createFakeKeybindings(),
+		done,
+	);
+	const lines = component.render(width);
+	done(undefined);
+	await result;
+	return lines;
+}
+
 void test("history search enter replaces the prompt after confirmation", async () => {
 	let editorText = "draft prompt";
 	const confirmCalls = [];
@@ -155,6 +172,41 @@ void test("history search copies the selected prompt without closing immediately
 		message: "history item copied",
 		level: "info",
 	});
+});
+
+void test("history search render uses padded sections and plain preview text", async () => {
+	let capturedFactory;
+
+	await openPromptHistorySearch({
+		ui: {
+			custom: async (factory) => {
+				capturedFactory = factory;
+				return undefined;
+			},
+			confirm: async () => true,
+			getEditorText: () => "",
+			notify() {},
+			setEditorText() {},
+		},
+		sessionManager: {
+			getEntries: () => [createUserEntry("preview body only")],
+		},
+	}, {
+		copyText: async () => {},
+	});
+
+	const lines = await renderOverlay(capturedFactory, 80);
+	const text = lines.join("\n");
+	const previewLine = lines.findIndex((line) => line.includes("Preview"));
+	const previewText = previewLine >= 0 ? lines.slice(previewLine).join("\n") : text;
+
+	assert.match(text, /│ {2}History Search/);
+	assert.match(text, /│ {2}Filter/);
+	assert.match(text, /│ {2}Preview/);
+	assert.match(previewText, /│ {2}preview body only/);
+	assert.doesNotMatch(previewText, /\[sent\]|\[clear\]|\[cut\]/);
+	assert.match(lines[previewLine + 1] ?? "", /^│\s*│$/);
+	assert.match(lines[previewLine + 2] ?? "", /│ {2}preview body only/);
 });
 
 void test("leader up opens history search from pi-input-ergonomics", async () => {

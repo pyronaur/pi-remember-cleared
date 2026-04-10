@@ -11,9 +11,15 @@ import {
 	type KeybindingsManager,
 	matchesKey,
 	truncateToWidth,
-	visibleWidth,
 	wrapTextWithAnsi,
 } from "@mariozechner/pi-tui";
+import {
+	frameBottom,
+	frameInsetLine,
+	frameSectionLines,
+	frameSeparator,
+	frameTop,
+} from "./history-search-frame.ts";
 import {
 	getPromptRecallEntries,
 	type PromptRecallEntry,
@@ -65,6 +71,7 @@ type PiLeaderOpenEvent = {
 
 const MAX_RESULTS = 8;
 const MAX_PREVIEW_LINES = 6;
+const TIGHT_SECTION = { top: 0, bottom: 0 };
 
 function isPiLeaderOpenEvent(value: unknown): value is PiLeaderOpenEvent {
 	if (typeof value !== "object" || value === null || !("add" in value)) {
@@ -112,31 +119,11 @@ function getItemKindLabel(kind: PromptRecallEntry["kind"]): string {
 	return kind;
 }
 
-function padLine(text: string, width: number): string {
-	const line = truncateToWidth(text, width);
-	return `${line}${" ".repeat(Math.max(0, width - visibleWidth(line)))}`;
-}
-
-function frameLine(theme: Theme, width: number, text = ""): string {
-	return `${theme.fg("border", "│")}${padLine(text, width)}${theme.fg("border", "│")}`;
-}
-
-function frameSeparator(theme: Theme, width: number): string {
-	return `${theme.fg("border", "├")}${theme.fg("border", "─".repeat(width))}${
-		theme.fg("border", "┤")
-	}`;
-}
-
-function frameTop(theme: Theme, width: number): string {
-	return `${theme.fg("border", "╭")}${theme.fg("border", "─".repeat(width))}${
-		theme.fg("border", "╮")
-	}`;
-}
-
-function frameBottom(theme: Theme, width: number): string {
-	return `${theme.fg("border", "╰")}${theme.fg("border", "─".repeat(width))}${
-		theme.fg("border", "╯")
-	}`;
+function renderTightSection(theme: Theme, width: number, lines: string[]): string[] {
+	return frameSectionLines(theme, width, {
+		lines,
+		padding: TIGHT_SECTION,
+	});
 }
 
 class PromptHistorySearchOverlay {
@@ -187,60 +174,39 @@ class PromptHistorySearchOverlay {
 
 	render(width: number): string[] {
 		const innerWidth = Math.max(1, width - 2);
-		const lines = [
-			frameTop(this.theme, innerWidth),
-			frameLine(
-				this.theme,
-				innerWidth,
+		const lines = [frameTop(this.theme, innerWidth)];
+		lines.push(...frameSectionLines(this.theme, innerWidth, {
+			lines: [
 				this.theme.fg("accent", this.theme.bold("History Search")),
-			),
-			frameLine(
-				this.theme,
-				innerWidth,
 				this.theme.fg("dim", "Search prompt history from this session."),
-			),
-			frameSeparator(this.theme, innerWidth),
-			frameLine(
-				this.theme,
-				innerWidth,
-				this.theme.fg("dim", "Filter"),
-			),
-			...this.searchInput.render(innerWidth).map((line) => frameLine(this.theme, innerWidth, line)),
-			frameSeparator(this.theme, innerWidth),
-		];
+			],
+		}));
+		lines.push(frameSeparator(this.theme, innerWidth));
+		lines.push(...renderTightSection(this.theme, innerWidth, [
+			this.theme.fg("dim", "Filter"),
+			...this.searchInput.render(Math.max(1, innerWidth - 4)),
+		]));
+		lines.push(frameSeparator(this.theme, innerWidth));
 
 		if (this.filteredItems.length === 0) {
-			lines.push(frameLine(this.theme, innerWidth, this.theme.fg("dim", "No matching history.")));
+			lines.push(...renderTightSection(this.theme, innerWidth, [
+				this.theme.fg("dim", "No matching history."),
+			]));
 		}
 
 		if (this.filteredItems.length > 0) {
-			for (const line of this.renderItems(innerWidth)) {
-				lines.push(frameLine(this.theme, innerWidth, line));
-			}
+			lines.push(...renderTightSection(this.theme, innerWidth, this.renderItems(innerWidth - 4)));
 		}
 
 		lines.push(frameSeparator(this.theme, innerWidth));
-		lines.push(
-			frameLine(
-				this.theme,
-				innerWidth,
-				this.theme.fg("dim", "Preview"),
-			),
-		);
-		for (const line of this.renderPreview(innerWidth)) {
-			lines.push(frameLine(this.theme, innerWidth, line));
-		}
+		lines.push(...this.renderPreviewSection(innerWidth));
 		lines.push(frameSeparator(this.theme, innerWidth));
-		lines.push(
-			frameLine(
-				this.theme,
-				innerWidth,
-				this.theme.fg(
-					"dim",
-					"↑↓ navigate • type filter • Enter replace • Shift+Enter append • c copy • Esc close",
-				),
+		lines.push(...renderTightSection(this.theme, innerWidth, [
+			this.theme.fg(
+				"dim",
+				"↑↓ navigate • type filter • Enter replace • Shift+Enter append • c copy • Esc close",
 			),
-		);
+		]));
 		lines.push(frameBottom(this.theme, innerWidth));
 		return lines;
 	}
@@ -387,15 +353,29 @@ class PromptHistorySearchOverlay {
 		return lines;
 	}
 
+	private renderPreviewSection(width: number): string[] {
+		const lines = [
+			frameInsetLine(this.theme, width, { text: "", left: 0, right: 0 }),
+			frameInsetLine(this.theme, width, { text: this.theme.fg("dim", "Preview") }),
+			frameInsetLine(this.theme, width, { text: "", left: 0, right: 0 }),
+		];
+
+		for (const line of this.renderPreview(Math.max(1, width - 4))) {
+			lines.push(frameInsetLine(this.theme, width, { text: line }));
+		}
+
+		lines.push(frameInsetLine(this.theme, width, { text: "", left: 0, right: 0 }));
+		lines.push(frameInsetLine(this.theme, width, { text: "", left: 0, right: 0 }));
+		return lines;
+	}
+
 	private renderPreview(width: number): string[] {
 		const item = this.filteredItems[this.selectedIndex];
 		if (!item) {
 			return [this.theme.fg("dim", "No prompt selected.")];
 		}
 
-		const header = this.theme.fg("accent", `[${getItemKindLabel(item.kind)}] ${item.summary}`);
-		const wrapped = wrapTextWithAnsi(item.text, width).slice(0, MAX_PREVIEW_LINES);
-		return [truncateToWidth(header, width), ...wrapped];
+		return wrapTextWithAnsi(item.text, width).slice(0, MAX_PREVIEW_LINES);
 	}
 }
 
