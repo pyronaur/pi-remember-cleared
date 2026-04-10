@@ -10,8 +10,8 @@ function isWrapAutocomplete(value: unknown): value is WrapAutocomplete {
 export function registerPiFzfpCompatibility(
 	pi: { events: Pick<EventBus, "on"> },
 	setWrapAutocomplete: (wrapAutocomplete: WrapAutocomplete) => void,
-): void {
-	pi.events.on("pi-fzfp:check-editor", (ack) => {
+): () => void {
+	const stopCheckEditor = pi.events.on("pi-fzfp:check-editor", (ack) => {
 		if (typeof ack !== "function") {
 			return;
 		}
@@ -19,11 +19,16 @@ export function registerPiFzfpCompatibility(
 		ack();
 	});
 
-	pi.events.on("pi-fzfp:provider", (wrapAutocomplete) => {
+	const stopProvider = pi.events.on("pi-fzfp:provider", (wrapAutocomplete) => {
 		if (!isWrapAutocomplete(wrapAutocomplete)) {
 			return;
 		}
 
 		setWrapAutocomplete(wrapAutocomplete);
 	});
+
+	return () => {
+		stopCheckEditor();
+		stopProvider();
+	};
 }

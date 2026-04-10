@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 
 import {
 	openPromptHistorySearch,
 	registerPromptHistorySearchLeader,
 } from "../src/history-search.ts";
+import piInputErgonomics from "../src/index.ts";
 import { createFakePi, createUserEntry } from "./support.mjs";
 
 function createFakeTheme() {
@@ -84,6 +88,55 @@ async function renderOverlayAfterInput(factory, input, width = 100) {
 	done(undefined);
 	await result;
 	return lines;
+}
+
+function createLifecyclePi(sharedEvents) {
+	const handlers = new Map();
+	const shortcuts = [];
+
+	return {
+		events: sharedEvents,
+		shortcuts,
+		on(event, handler) {
+			const eventHandlers = handlers.get(event) ?? [];
+			eventHandlers.push(handler);
+			handlers.set(event, eventHandlers);
+		},
+		registerShortcut(key, options) {
+			shortcuts.push({ key, ...options });
+		},
+		appendEntry() {},
+		emit(event, data, ctx) {
+			for (const handler of handlers.get(event) ?? []) {
+				handler(data, ctx);
+			}
+		},
+	};
+}
+
+function createHistorySearchContext(nextText, cwd) {
+	let editorText = "draft prompt";
+	return {
+		cwd,
+		getEditorText: () => editorText,
+		ui: {
+			custom: async (factory) =>
+				await runOverlay(factory, async (component) => {
+					component.handleInput("\r");
+				}),
+			confirm: async () => true,
+			getEditorText: () => editorText,
+			notify() {},
+			setEditorComponent() {},
+			setEditorText: (text) => {
+				editorText = text;
+			},
+		},
+		sessionManager: {
+			getEntries: () => [createUserEntry(nextText)],
+			getSessionFile: () => `${cwd}/session.jsonl`,
+		},
+	};
 }
 
 void test("history search enter replaces the prompt after confirmation", async () => {
@@ -333,4 +386,47 @@ void test("leader up opens history search from pi-input-ergonomics", async () =>
 	assert.deepEqual(added.map((entry) => entry.key), ["up"]);
 	await added[0].run();
 	assert.equal(editorText, "history item");
+});
+
+void test("history search leader subscription is cleaned up on session shutdown for reload", async (t) => {
+	const previousAgentDir = process.env.PI_CODING_AGENT_DIR;
+	const agentDir = mkdtempSync(join(tmpdir(), "pi-input-ergonomics-agent-"));
+	mkdirSync(agentDir, { recursive: true });
+	process.env.PI_CODING_AGENT_DIR = agentDir;
+	t.after(() => {
+		if (previousAgentDir === undefined) {
+			delete process.env.PI_CODING_AGENT_DIR;
+			return;
+		}
+
+		process.env.PI_CODING_AGENT_DIR = previousAgentDir;
+	});
+
+	const sharedEvents = createFakePi().events;
+	const firstPi = createLifecyclePi(sharedEvents);
+	const secondPi = createLifecyclePi(sharedEvents);
+	const firstCtx = createHistorySearchContext("stale item", "/tmp/piie-first");
+	const secondCtx = createHistorySearchContext("fresh item", "/tmp/piie-second");
+
+	piInputErgonomics(firstPi);
+	firstPi.emit("session_start", { reason: "startup" }, firstCtx);
+	firstPi.emit("session_shutdown", {}, firstCtx);
+
+	piInputErgonomics(secondPi);
+	secondPi.emit("session_start", { reason: "reload" }, secondCtx);
+
+	const added = [];
+	sharedEvents.emit("pi-leader", {
+		add: (key, label, run) => {
+			if (added.some((entry) => entry.key === key)) {
+				return;
+			}
+
+			added.push({ key, label, run });
+		},
+	});
+
+	assert.deepEqual(added.map((entry) => entry.key), ["up"]);
+	await added[0].run();
+	assert.equal(secondCtx.getEditorText(), "fresh item");
 });

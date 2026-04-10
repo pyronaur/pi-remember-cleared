@@ -67,18 +67,17 @@ export default function piInputErgonomics(pi: ExtensionAPI): void {
 	let wrapAutocomplete: WrapAutocomplete | undefined;
 	let editor: RememberClearedEditor | undefined;
 	let historySearchContext: PromptHistorySearchContext | undefined;
+	const stopHistorySearchLeader = registerPromptHistorySearchLeader(pi, {
+		copyText: copyTextToClipboard,
+		getContext: () => historySearchContext,
+	});
+	const stopPiFzfpCompatibility = registerPiFzfpCompatibility(pi, (nextWrapAutocomplete) => {
+		wrapAutocomplete = nextWrapAutocomplete;
+	});
 	registerPromptCutShortcut(pi, {
 		cutKey: settings.cutKey,
 		copyText: copyTextToClipboard,
 		getEditor: () => editor,
-	});
-	registerPromptHistorySearchLeader(pi, {
-		copyText: copyTextToClipboard,
-		getContext: () => historySearchContext,
-	});
-
-	registerPiFzfpCompatibility(pi, (nextWrapAutocomplete) => {
-		wrapAutocomplete = nextWrapAutocomplete;
 	});
 
 	pi.on("session_start", (event, ctx) => {
@@ -106,5 +105,7 @@ export default function piInputErgonomics(pi: ExtensionAPI): void {
 	pi.on("session_shutdown", () => {
 		editor = undefined;
 		historySearchContext = undefined;
+		stopHistorySearchLeader();
+		stopPiFzfpCompatibility();
 	});
 }
