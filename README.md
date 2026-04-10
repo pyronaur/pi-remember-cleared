@@ -8,6 +8,9 @@
 - If the editor contains non-whitespace text, the extension pushes that text into the editor history first.
 - Pi then clears the editor normally, so the input can be restored with the normal Up-history flow.
 - `Ctrl+X` copies the current prompt, clears it, and stores it in the same recall history.
+- `leader + up` opens a history-search overlay for submitted prompts plus remembered clears and cuts from the current session.
+- Inside history search, `Enter` replaces the current prompt, `Shift+Enter` appends the selected history item, and `c` copies the selected history item.
+- Replacing a non-empty prompt asks for confirmation before overwriting the editor.
 - Remembered clears and cuts are persisted in the session by default, so they survive Pi restarts without reordering submitted user-message history.
 
 ## Settings

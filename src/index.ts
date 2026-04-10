@@ -5,6 +5,10 @@ import {
 	type SessionEntry,
 } from "@mariozechner/pi-coding-agent";
 import { registerPromptCutShortcut } from "./cut-shortcut.ts";
+import {
+	type PromptHistorySearchContext,
+	registerPromptHistorySearchLeader,
+} from "./history-search.ts";
 import type { WrapAutocomplete } from "./pi-fzfp-compat.ts";
 import { registerPiFzfpCompatibility } from "./pi-fzfp-compat.ts";
 import {
@@ -62,10 +66,15 @@ export default function piInputErgonomics(pi: ExtensionAPI): void {
 	const settings = loadPiInputErgonomicsSettings(process.cwd());
 	let wrapAutocomplete: WrapAutocomplete | undefined;
 	let editor: RememberClearedEditor | undefined;
+	let historySearchContext: PromptHistorySearchContext | undefined;
 	registerPromptCutShortcut(pi, {
 		cutKey: settings.cutKey,
 		copyText: copyToClipboard,
 		getEditor: () => editor,
+	});
+	registerPromptHistorySearchLeader(pi, {
+		copyText: copyToClipboard,
+		getContext: () => historySearchContext,
 	});
 
 	registerPiFzfpCompatibility(pi, (nextWrapAutocomplete) => {
@@ -74,6 +83,10 @@ export default function piInputErgonomics(pi: ExtensionAPI): void {
 
 	pi.on("session_start", (event, ctx) => {
 		editor = undefined;
+		historySearchContext = {
+			ui: ctx.ui,
+			sessionManager: ctx.sessionManager,
+		};
 		const sessionSettings = loadPiInputErgonomicsSettings(ctx.cwd);
 		const onRemember: RememberInput | undefined = sessionSettings.inputSaveInSession
 			? (text, source) => {
@@ -92,5 +105,6 @@ export default function piInputErgonomics(pi: ExtensionAPI): void {
 
 	pi.on("session_shutdown", () => {
 		editor = undefined;
+		historySearchContext = undefined;
 	});
 }

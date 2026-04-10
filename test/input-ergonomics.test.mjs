@@ -16,6 +16,11 @@ import {
 } from "../src/remember-cleared-editor.ts";
 import { composeRememberedSessionEditorComponent } from "../src/session-editor-component.ts";
 import { loadPiInputErgonomicsSettings } from "../src/settings.ts";
+import {
+	createFakePi,
+	createPromptHistoryEntry,
+	createUserEntry,
+} from "./support.mjs";
 
 const SHARED_STORE_KEY = Symbol.for("@siddr/pi-shared-qna/session-editor-component/store");
 
@@ -62,27 +67,6 @@ class FakeEditor {
 	invalidate() {
 		this.renderCalls += 1;
 	}
-}
-
-function createFakeEventBus() {
-	const handlers = new Map();
-
-	return {
-		on(channel, handler) {
-			const channelHandlers = handlers.get(channel) ?? [];
-			channelHandlers.push(handler);
-			handlers.set(channel, channelHandlers);
-			return () => {
-				const current = handlers.get(channel) ?? [];
-				handlers.set(channel, current.filter((item) => item !== handler));
-			};
-		},
-		emit(channel, data) {
-			for (const handler of handlers.get(channel) ?? []) {
-				handler(data);
-			}
-		},
-	};
 }
 
 function restoreAgentDir(previousAgentDir) {
@@ -132,35 +116,6 @@ function rememberSharedFactory(ctx, factory) {
 	const sessionFile = ctx.sessionManager?.getSessionFile?.();
 	const key = sessionFile ? `session:${sessionFile}` : `cwd:${ctx.cwd ?? process.cwd()}`;
 	globalState[SHARED_STORE_KEY].rememberedSessionEditorComponents.set(key, factory);
-}
-
-function createFakePi() {
-	const shortcuts = [];
-	return {
-		events: createFakeEventBus(),
-		shortcuts,
-		registerShortcut(key, options) {
-			shortcuts.push({ key, ...options });
-		},
-	};
-}
-
-function createPromptHistoryEntry(text, source = "clear") {
-	return {
-		type: "custom",
-		customType: PROMPT_HISTORY_ENTRY_TYPE,
-		data: { text, source },
-	};
-}
-
-function createUserEntry(text) {
-	return {
-		type: "message",
-		message: {
-			role: "user",
-			content: text,
-		},
-	};
 }
 
 void test("clear remembers non-empty input before invoking the clear action", () => {
