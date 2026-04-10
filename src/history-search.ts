@@ -66,6 +66,7 @@ type PiLeaderOpenEvent = {
 
 const MAX_RESULTS = 8;
 const MAX_PREVIEW_LINES = 6;
+const HISTORY_STATUS_LINES = 1;
 const TIGHT_SECTION = { top: 0, bottom: 0 };
 const FILTER_LABEL_PADDING = { ...TIGHT_SECTION, left: 1, right: 2 };
 const FILTER_INPUT_PADDING = { ...TIGHT_SECTION, left: 0, right: 2 };
@@ -112,6 +113,14 @@ function renderTightLine(
 		lines: [options.text],
 		padding: options.padding,
 	});
+}
+
+function fillLines(lines: string[], count: number): string[] {
+	if (lines.length >= count) {
+		return lines.slice(0, count);
+	}
+
+	return [...lines, ...Array.from({ length: count - lines.length }, () => "")];
 }
 
 class PromptHistorySearchOverlay {
@@ -183,19 +192,10 @@ class PromptHistorySearchOverlay {
 			padding: FILTER_INPUT_PADDING,
 		}));
 		lines.push(frameSeparator(this.theme, innerWidth));
-
-		if (this.filteredItems.length === 0) {
-			lines.push(...renderTightLine(this.theme, innerWidth, {
-				text: this.theme.fg("dim", "No matching history."),
-			}));
-		}
-
-		if (this.filteredItems.length > 0) {
-			lines.push(...renderTightSection(this.theme, innerWidth, {
-				lines: this.renderItems(innerWidth - 2),
-				padding: HISTORY_LIST_PADDING,
-			}));
-		}
+		lines.push(...renderTightSection(this.theme, innerWidth, {
+			lines: this.renderItems(innerWidth - 2),
+			padding: HISTORY_LIST_PADDING,
+		}));
 
 		lines.push(frameSeparator(this.theme, innerWidth));
 		lines.push(...this.renderPreviewSection(innerWidth));
@@ -318,6 +318,12 @@ class PromptHistorySearchOverlay {
 	}
 
 	private renderItems(width: number): string[] {
+		if (this.filteredItems.length === 0) {
+			return fillLines([
+				this.theme.fg("dim", "No matching history."),
+			], MAX_RESULTS + HISTORY_STATUS_LINES);
+		}
+
 		const start = Math.max(
 			0,
 			Math.min(this.selectedIndex - Math.floor(MAX_RESULTS / 2),
@@ -347,7 +353,11 @@ class PromptHistorySearchOverlay {
 			);
 		}
 
-		return lines;
+		if (this.filteredItems.length <= MAX_RESULTS) {
+			lines.push("");
+		}
+
+		return fillLines(lines, MAX_RESULTS + HISTORY_STATUS_LINES);
 	}
 
 	private renderPreviewSection(width: number): string[] {
@@ -357,7 +367,7 @@ class PromptHistorySearchOverlay {
 			frameInsetLine(this.theme, width, { text: "", left: 0, right: 0 }),
 		];
 
-		for (const line of this.renderPreview(Math.max(1, width - 4))) {
+		for (const line of fillLines(this.renderPreview(Math.max(1, width - 4)), MAX_PREVIEW_LINES)) {
 			lines.push(frameInsetLine(this.theme, width, { text: line }));
 		}
 

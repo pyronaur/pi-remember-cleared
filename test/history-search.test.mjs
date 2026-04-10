@@ -68,6 +68,24 @@ async function renderOverlay(factory, width = 100) {
 	return lines;
 }
 
+async function renderOverlayAfterInput(factory, input, width = 100) {
+	let done;
+	const result = new Promise((resolve) => {
+		done = resolve;
+	});
+	const component = await factory(
+		{ requestRender() {} },
+		createFakeTheme(),
+		createFakeKeybindings(),
+		done,
+	);
+	component.handleInput(input);
+	const lines = component.render(width);
+	done(undefined);
+	await result;
+	return lines;
+}
+
 void test("history search enter replaces the prompt after confirmation", async () => {
 	let editorText = "draft prompt";
 	const confirmCalls = [];
@@ -208,6 +226,37 @@ void test("history search render uses padded sections and plain preview text", a
 	assert.doesNotMatch(previewText, /\[sent\]|\[clear\]|\[cut\]/);
 	assert.match(lines[previewLine + 1] ?? "", /^│\s*│$/);
 	assert.match(lines[previewLine + 2] ?? "", /│ {2}preview body only/);
+});
+
+void test("history search keeps a fixed height across result counts", async () => {
+	let capturedFactory;
+
+	await openPromptHistorySearch({
+		ui: {
+			custom: async (factory) => {
+				capturedFactory = factory;
+				return undefined;
+			},
+			confirm: async () => true,
+			getEditorText: () => "",
+			notify() {},
+			setEditorText() {},
+		},
+		sessionManager: {
+			getEntries: () => [
+				createUserEntry("first prompt"),
+				createUserEntry("second prompt"),
+				createUserEntry("third prompt"),
+			],
+		},
+	}, {
+		copyText: async () => {},
+	});
+
+	const initialLines = await renderOverlay(capturedFactory, 80);
+	const emptyLines = await renderOverlayAfterInput(capturedFactory, "zzzzzz", 80);
+
+	assert.equal(initialLines.length, emptyLines.length);
 });
 
 void test("leader up opens history search from pi-input-ergonomics", async () => {
