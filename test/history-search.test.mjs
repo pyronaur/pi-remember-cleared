@@ -201,7 +201,8 @@ void test("history search render uses padded sections and plain preview text", a
 	const previewText = previewLine >= 0 ? lines.slice(previewLine).join("\n") : text;
 
 	assert.match(text, /│ {2}History Search/);
-	assert.match(text, /│ {2}Filter/);
+	assert.match(text, /│ Filter/);
+	assert.match(text, /│> /);
 	assert.match(text, /│ {2}Preview/);
 	assert.match(previewText, /│ {2}preview body only/);
 	assert.doesNotMatch(previewText, /\[sent\]|\[clear\]|\[cut\]/);

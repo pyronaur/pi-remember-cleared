@@ -1,9 +1,9 @@
 import {
-	copyToClipboard,
 	type ExtensionAPI,
 	type ExtensionUIContext,
 	type SessionEntry,
 } from "@mariozechner/pi-coding-agent";
+import { copyTextToClipboard } from "./clipboard.ts";
 import { registerPromptCutShortcut } from "./cut-shortcut.ts";
 import {
 	type PromptHistorySearchContext,
@@ -69,11 +69,11 @@ export default function piInputErgonomics(pi: ExtensionAPI): void {
 	let historySearchContext: PromptHistorySearchContext | undefined;
 	registerPromptCutShortcut(pi, {
 		cutKey: settings.cutKey,
-		copyText: copyToClipboard,
+		copyText: copyTextToClipboard,
 		getEditor: () => editor,
 	});
 	registerPromptHistorySearchLeader(pi, {
-		copyText: copyToClipboard,
+		copyText: copyTextToClipboard,
 		getContext: () => historySearchContext,
 	});
 

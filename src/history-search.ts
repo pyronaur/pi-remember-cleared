@@ -21,21 +21,16 @@ import {
 	frameTop,
 } from "./history-search-frame.ts";
 import {
+	appendPromptText,
+	buildSearchItems,
+	getItemKindLabel,
+	type SearchAction,
+	type SearchItem,
+	type SearchResult,
+} from "./history-search-model.ts";
+import {
 	getPromptRecallEntries,
-	type PromptRecallEntry,
 } from "./prompt-history.ts";
-
-type SearchAction = "replace" | "append";
-
-type SearchResult = {
-	action: SearchAction;
-	text: string;
-};
-
-type SearchItem = PromptRecallEntry & {
-	summary: string;
-	searchText: string;
-};
 
 type PromptHistorySessionManager = {
 	getBranch?: () => SessionEntry[];
@@ -72,6 +67,10 @@ type PiLeaderOpenEvent = {
 const MAX_RESULTS = 8;
 const MAX_PREVIEW_LINES = 6;
 const TIGHT_SECTION = { top: 0, bottom: 0 };
+const FILTER_LABEL_PADDING = { ...TIGHT_SECTION, left: 1, right: 2 };
+const FILTER_INPUT_PADDING = { ...TIGHT_SECTION, left: 0, right: 2 };
+const HISTORY_LIST_PADDING = { ...TIGHT_SECTION, left: 0, right: 2 };
+const SHORTCUTS_PADDING = { ...TIGHT_SECTION, left: 1, right: 2 };
 
 function isPiLeaderOpenEvent(value: unknown): value is PiLeaderOpenEvent {
 	if (typeof value !== "object" || value === null || !("add" in value)) {
@@ -81,48 +80,37 @@ function isPiLeaderOpenEvent(value: unknown): value is PiLeaderOpenEvent {
 	return typeof value.add === "function";
 }
 
-function summarizePrompt(text: string): string {
-	return text.replace(/\s+/g, " ").trim();
-}
-
-function buildSearchItems(entries: PromptRecallEntry[]): SearchItem[] {
-	return entries.slice().reverse().map((entry) => {
-		const summary = summarizePrompt(entry.text);
-		return {
-			...entry,
-			summary,
-			searchText: `${entry.kind} ${summary}`,
-		};
+function renderTightSection(
+	theme: Theme,
+	width: number,
+	options: {
+		lines: string[];
+		padding?: typeof TIGHT_SECTION | undefined;
+	},
+): string[] {
+	return frameSectionLines(theme, width, {
+		lines: options.lines,
+		padding: options.padding ?? TIGHT_SECTION,
 	});
 }
 
-function appendPromptText(current: string, next: string): string {
-	if (!current.trim()) {
-		return next;
+function renderTightLine(
+	theme: Theme,
+	width: number,
+	options: {
+		text: string;
+		padding?: typeof TIGHT_SECTION;
+	},
+): string[] {
+	if (!options.padding) {
+		return renderTightSection(theme, width, {
+			lines: [options.text],
+		});
 	}
 
-	if (current.endsWith("\n\n")) {
-		return `${current}${next}`;
-	}
-	if (current.endsWith("\n")) {
-		return `${current}\n${next}`;
-	}
-
-	return `${current}\n\n${next}`;
-}
-
-function getItemKindLabel(kind: PromptRecallEntry["kind"]): string {
-	if (kind === "submitted") {
-		return "sent";
-	}
-
-	return kind;
-}
-
-function renderTightSection(theme: Theme, width: number, lines: string[]): string[] {
-	return frameSectionLines(theme, width, {
-		lines,
-		padding: TIGHT_SECTION,
+	return renderTightSection(theme, width, {
+		lines: [options.text],
+		padding: options.padding,
 	});
 }
 
@@ -174,6 +162,10 @@ class PromptHistorySearchOverlay {
 
 	render(width: number): string[] {
 		const innerWidth = Math.max(1, width - 2);
+		const shortcutHint = this.theme.fg(
+			"dim",
+			"↑↓ navigate • type filter • Enter replace • Shift+Enter append • c copy • Esc close",
+		);
 		const lines = [frameTop(this.theme, innerWidth)];
 		lines.push(...frameSectionLines(this.theme, innerWidth, {
 			lines: [
@@ -182,31 +174,36 @@ class PromptHistorySearchOverlay {
 			],
 		}));
 		lines.push(frameSeparator(this.theme, innerWidth));
-		lines.push(...renderTightSection(this.theme, innerWidth, [
-			this.theme.fg("dim", "Filter"),
-			...this.searchInput.render(Math.max(1, innerWidth - 4)),
-		]));
+		lines.push(...renderTightLine(this.theme, innerWidth, {
+			text: this.theme.fg("dim", "Filter"),
+			padding: FILTER_LABEL_PADDING,
+		}));
+		lines.push(...renderTightSection(this.theme, innerWidth, {
+			lines: this.searchInput.render(Math.max(1, innerWidth - 2)),
+			padding: FILTER_INPUT_PADDING,
+		}));
 		lines.push(frameSeparator(this.theme, innerWidth));
 
 		if (this.filteredItems.length === 0) {
-			lines.push(...renderTightSection(this.theme, innerWidth, [
-				this.theme.fg("dim", "No matching history."),
-			]));
+			lines.push(...renderTightLine(this.theme, innerWidth, {
+				text: this.theme.fg("dim", "No matching history."),
+			}));
 		}
 
 		if (this.filteredItems.length > 0) {
-			lines.push(...renderTightSection(this.theme, innerWidth, this.renderItems(innerWidth - 4)));
+			lines.push(...renderTightSection(this.theme, innerWidth, {
+				lines: this.renderItems(innerWidth - 2),
+				padding: HISTORY_LIST_PADDING,
+			}));
 		}
 
 		lines.push(frameSeparator(this.theme, innerWidth));
 		lines.push(...this.renderPreviewSection(innerWidth));
 		lines.push(frameSeparator(this.theme, innerWidth));
-		lines.push(...renderTightSection(this.theme, innerWidth, [
-			this.theme.fg(
-				"dim",
-				"↑↓ navigate • type filter • Enter replace • Shift+Enter append • c copy • Esc close",
-			),
-		]));
+		lines.push(...renderTightLine(this.theme, innerWidth, {
+			text: shortcutHint,
+			padding: SHORTCUTS_PADDING,
+		}));
 		lines.push(frameBottom(this.theme, innerWidth));
 		return lines;
 	}

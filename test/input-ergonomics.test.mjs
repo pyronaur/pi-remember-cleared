@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
+import { copyTextToClipboard } from "../src/clipboard.ts";
 import { registerPromptCutShortcut } from "../src/cut-shortcut.ts";
 import { registerPiFzfpCompatibility } from "../src/pi-fzfp-compat.ts";
 import {
@@ -117,6 +118,40 @@ function rememberSharedFactory(ctx, factory) {
 	const key = sessionFile ? `session:${sessionFile}` : `cwd:${ctx.cwd ?? process.cwd()}`;
 	globalState[SHARED_STORE_KEY].rememberedSessionEditorComponents.set(key, factory);
 }
+
+void test("clipboard copy uses pbcopy on macOS to avoid native clipboard crashes", async () => {
+	const writes = [];
+	let delegated = false;
+
+	await copyTextToClipboard("hello", {
+		platform: () => "darwin",
+		writeMacClipboard: (text) => {
+			writes.push(text);
+		},
+		copyWithPi: async () => {
+			delegated = true;
+		},
+	});
+
+	assert.deepEqual(writes, ["hello"]);
+	assert.equal(delegated, false);
+});
+
+void test("clipboard copy delegates to Pi outside macOS", async () => {
+	const copied = [];
+
+	await copyTextToClipboard("hello", {
+		platform: () => "linux",
+		writeMacClipboard: () => {
+			throw new Error("should not call pbcopy path");
+		},
+		copyWithPi: async (text) => {
+			copied.push(text);
+		},
+	});
+
+	assert.deepEqual(copied, ["hello"]);
+});
 
 void test("clear remembers non-empty input before invoking the clear action", () => {
 	const editor = new FakeEditor();
