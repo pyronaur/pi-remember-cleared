@@ -148,6 +148,7 @@ class PromptHistorySearchOverlay {
 	private readonly searchInput = new Input();
 	private filteredItems: SearchItem[];
 	private selectedIndex = 0;
+	private mode: "list" | "search" = "list";
 	private _focused = false;
 
 	get focused(): boolean {
@@ -180,6 +181,7 @@ class PromptHistorySearchOverlay {
 		}
 
 		this.searchInput.handleInput(data);
+		this.mode = "search";
 		this.refresh();
 	}
 
@@ -251,10 +253,12 @@ class PromptHistorySearchOverlay {
 
 	private handleNavigationInput(data: string): boolean {
 		if (this.keybindings.matches(data, "tui.select.up")) {
+			this.mode = "list";
 			this.moveSelection(-1);
 			return true;
 		}
 		if (this.keybindings.matches(data, "tui.select.down")) {
+			this.mode = "list";
 			this.moveSelection(1);
 			return true;
 		}
@@ -283,7 +287,7 @@ class PromptHistorySearchOverlay {
 		if (matchesKey(data, Key.ctrl("c"))) {
 			return this.handleClearOrCancel();
 		}
-		if (matchesKey(data, "c")) {
+		if (this.mode === "list" && matchesKey(data, "c")) {
 			void this.copySelected();
 			return true;
 		}
@@ -294,6 +298,7 @@ class PromptHistorySearchOverlay {
 	private handleClearOrCancel(): boolean {
 		if (this.searchInput.getValue()) {
 			this.searchInput.setValue("");
+			this.mode = "list";
 			this.refresh();
 			return true;
 		}
