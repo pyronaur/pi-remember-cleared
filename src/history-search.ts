@@ -30,9 +30,7 @@ import {
 	type SearchItem,
 	type SearchResult,
 } from "./history-search-model.ts";
-import {
-	getPromptRecallEntries,
-} from "./prompt-history.ts";
+import { getPromptRecallEntries } from "./prompt-history.ts";
 
 type PromptHistorySessionManager = {
 	getBranch?: () => SessionEntry[];
@@ -63,7 +61,20 @@ type PromptHistorySearchOverlayParams = {
 };
 
 type PiLeaderOpenEvent = {
-	add: (key: string, label: string, run: () => void | Promise<void>) => void;
+	add: (
+		...args: [
+			key: string,
+			label: string,
+			run: () => void | Promise<void>,
+			options?: {
+				side?: "left" | "right";
+				group?: string;
+				groupOrder?: number;
+				order?: number;
+				keyLabel?: string;
+			},
+		]
+	) => void;
 };
 
 const MAX_RESULTS = 8;
@@ -71,16 +82,13 @@ const MAX_PREVIEW_LINES = 6;
 const HISTORY_STATUS_LINES = 1;
 const TIGHT_SECTION = { top: 0, bottom: 0 };
 const FILTER_LABEL_PADDING = { ...TIGHT_SECTION, left: 1, right: 2 };
+const SHORTCUTS_PADDING = FILTER_LABEL_PADDING;
 const FILTER_INPUT_PADDING = { ...TIGHT_SECTION, left: 0, right: 2 };
-const HISTORY_LIST_PADDING = { ...TIGHT_SECTION, left: 0, right: 2 };
-const SHORTCUTS_PADDING = { ...TIGHT_SECTION, left: 1, right: 2 };
+const HISTORY_LIST_PADDING = FILTER_INPUT_PADDING;
 
 function isPiLeaderOpenEvent(value: unknown): value is PiLeaderOpenEvent {
-	if (typeof value !== "object" || value === null || !("add" in value)) {
-		return false;
-	}
-
-	return typeof value.add === "function";
+	return typeof value === "object" && value !== null && "add" in value
+		&& typeof value.add === "function";
 }
 
 function renderTightSection(
@@ -443,29 +451,29 @@ export async function openPromptHistorySearch(
 				}
 			},
 		});
-		if (!result) {
-			return;
-		}
-
-		if (result.action === "append") {
-			ctx.ui.setEditorText(appendPromptText(ctx.ui.getEditorText(), result.text));
-			ctx.ui.notify("prompt appended from history", "info");
-			return;
-		}
-
-		const currentText = ctx.ui.getEditorText();
-		if (currentText.trim() && currentText !== result.text) {
-			const replace = await ctx.ui.confirm(
-				"Replace current prompt?",
-				"History search will replace the current prompt text.",
-			);
-			if (!replace) {
-				continue;
+		if (result) {
+			if (result.action === "append") {
+				ctx.ui.setEditorText(appendPromptText(ctx.ui.getEditorText(), result.text));
+				ctx.ui.notify("prompt appended from history", "info");
+				return;
 			}
+
+			const currentText = ctx.ui.getEditorText();
+			const shouldRestore = !currentText.trim()
+				|| currentText === result.text
+				|| await ctx.ui.confirm(
+					"Replace current prompt?",
+					"History search will replace the current prompt text.",
+				);
+			if (shouldRestore) {
+				ctx.ui.setEditorText(result.text);
+				ctx.ui.notify("prompt restored from history", "info");
+				return;
+			}
+
+			continue;
 		}
 
-		ctx.ui.setEditorText(result.text);
-		ctx.ui.notify("prompt restored from history", "info");
 		return;
 	}
 }
@@ -481,11 +489,11 @@ export function registerPromptHistorySearchLeader(
 
 		event.add("up", "history search", async () => {
 			const ctx = deps.getContext();
-			if (!ctx) {
-				return;
-			}
-
-			await openPromptHistorySearch(ctx, deps);
+			return ctx ? await openPromptHistorySearch(ctx, deps) : undefined;
+		}, {
+			side: "right",
+			group: "default",
+			order: 10,
 		});
 	});
 }
