@@ -259,6 +259,46 @@ void test("history search keeps a fixed height across result counts", async () =
 	assert.equal(initialLines.length, emptyLines.length);
 });
 
+void test("history search preview shows how many lines were trimmed", async () => {
+	let capturedFactory;
+	const longPrompt = [
+		"line 1",
+		"line 2",
+		"line 3",
+		"line 4",
+		"line 5",
+		"line 6",
+		"line 7",
+	].join("\n");
+
+	await openPromptHistorySearch({
+		ui: {
+			custom: async (factory) => {
+				capturedFactory = factory;
+				return undefined;
+			},
+			confirm: async () => true,
+			getEditorText: () => "",
+			notify() {},
+			setEditorText() {},
+		},
+		sessionManager: {
+			getEntries: () => [createUserEntry(longPrompt)],
+		},
+	}, {
+		copyText: async () => {},
+	});
+
+	const lines = await renderOverlay(capturedFactory, 80);
+	const previewLine = lines.findIndex((line) => line.includes("Preview"));
+	const previewText = previewLine >= 0 ? lines.slice(previewLine).join("\n") : lines.join("\n");
+
+	assert.match(previewText, /line 1/);
+	assert.match(previewText, /line 5/);
+	assert.doesNotMatch(previewText, /line 6/);
+	assert.match(previewText, /\[\+2 lines trimmed\]/);
+});
+
 void test("leader up opens history search from pi-input-ergonomics", async () => {
 	const pi = createFakePi();
 	let editorText = "draft prompt";

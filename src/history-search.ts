@@ -14,11 +14,13 @@ import {
 	wrapTextWithAnsi,
 } from "@mariozechner/pi-tui";
 import {
+	fillLines,
 	frameBottom,
 	frameInsetLine,
 	frameSectionLines,
 	frameSeparator,
 	frameTop,
+	renderTrimmedLineCount,
 } from "./history-search-frame.ts";
 import {
 	appendPromptText,
@@ -113,14 +115,6 @@ function renderTightLine(
 		lines: [options.text],
 		padding: options.padding,
 	});
-}
-
-function fillLines(lines: string[], count: number): string[] {
-	if (lines.length >= count) {
-		return lines.slice(0, count);
-	}
-
-	return [...lines, ...Array.from({ length: count - lines.length }, () => "")];
 }
 
 class PromptHistorySearchOverlay {
@@ -382,7 +376,17 @@ class PromptHistorySearchOverlay {
 			return [this.theme.fg("dim", "No prompt selected.")];
 		}
 
-		return wrapTextWithAnsi(item.text, width).slice(0, MAX_PREVIEW_LINES);
+		const lines = wrapTextWithAnsi(item.text, width);
+		if (lines.length <= MAX_PREVIEW_LINES) {
+			return lines;
+		}
+
+		const visibleLines = Math.max(1, MAX_PREVIEW_LINES - 1);
+		const trimmedCount = lines.length - visibleLines;
+		return [
+			...lines.slice(0, visibleLines),
+			renderTrimmedLineCount(this.theme, trimmedCount),
+		];
 	}
 }
 

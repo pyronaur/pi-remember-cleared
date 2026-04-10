@@ -79,3 +79,16 @@ export function frameSectionLines(
 
 	return framed;
 }
+
+export function fillLines(lines: string[], count: number): string[] {
+	if (lines.length >= count) {
+		return lines.slice(0, count);
+	}
+
+	return [...lines, ...Array.from({ length: count - lines.length }, () => "")];
+}
+
+export function renderTrimmedLineCount(theme: Theme, count: number): string {
+	const suffix = count === 1 ? "line" : "lines";
+	return theme.fg("dim", `[+${count} ${suffix} trimmed]`);
+}
