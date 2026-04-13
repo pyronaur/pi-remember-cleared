@@ -432,6 +432,8 @@ void test("cut shortcut can be disabled with settings", (t) => {
 
 	assert.deepEqual(loadPiInputErgonomicsSettings(settings.cwd), {
 		cutKey: undefined,
+		historyPrevKey: "ctrl+up",
+		historyNextKey: "ctrl+down",
 		inputSaveInSession: false,
 	});
 

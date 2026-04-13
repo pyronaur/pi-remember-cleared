@@ -1,5 +1,11 @@
 import { CustomEditor, type KeybindingsManager } from "@mariozechner/pi-coding-agent";
-import type { AutocompleteProvider, EditorTheme, TUI } from "@mariozechner/pi-tui";
+import {
+	type AutocompleteProvider,
+	type EditorTheme,
+	type KeyId,
+	matchesKey,
+	type TUI,
+} from "@mariozechner/pi-tui";
 import type { WrapAutocomplete } from "./pi-fzfp-compat.ts";
 import type { PromptHistorySource, PromptRecallEntry } from "./prompt-history.ts";
 import type { SessionEditorComponentFactory } from "./session-editor-component.ts";
@@ -18,6 +24,8 @@ type AutocompleteCapableEditor = RememberClearedEditor & {
 };
 
 type RememberClearedBehaviorOptions = {
+	historyPrevKey?: KeyId | undefined;
+	historyNextKey?: KeyId | undefined;
 	wrapAutocomplete?: WrapAutocomplete | undefined;
 	onRemember?: ((text: string, source: PromptHistorySource) => void) | undefined;
 	bootstrapHistory?: PromptRecallEntry[] | undefined;
@@ -47,7 +55,24 @@ type HistoryCapableEditor = RememberClearedEditor & {
 	historyIndex: number;
 };
 
+type HistoryNavigableEditor = RememberClearedEditor & {
+	navigateHistory: (direction: -1 | 1) => void;
+};
+
 type EnhanceRememberClearedOptions = RememberClearedBehaviorOptions;
+
+function buildEnhanceOptions(
+	options: RememberClearedBehaviorOptions,
+): EnhanceRememberClearedOptions {
+	return {
+		historyPrevKey: options.historyPrevKey,
+		historyNextKey: options.historyNextKey,
+		wrapAutocomplete: options.wrapAutocomplete,
+		onRemember: options.onRemember,
+		bootstrapHistory: options.bootstrapHistory,
+		suppressSubmittedReplay: options.suppressSubmittedReplay,
+	};
+}
 
 function createRememberClearedEditor(
 	tui: TUI,
@@ -57,12 +82,7 @@ function createRememberClearedEditor(
 	return enhanceEditorWithRememberCleared(
 		new CustomEditor(tui, theme, options.keybindings),
 		options.keybindings,
-		{
-			wrapAutocomplete: options.wrapAutocomplete,
-			onRemember: options.onRemember,
-			bootstrapHistory: options.bootstrapHistory,
-			suppressSubmittedReplay: options.suppressSubmittedReplay,
-		},
+		buildEnhanceOptions(options),
 	);
 }
 
@@ -126,6 +146,26 @@ function isHistoryCapableEditor(editor: RememberClearedEditor): editor is Histor
 	return true;
 }
 
+function isHistoryNavigableEditor(editor: RememberClearedEditor): editor is HistoryNavigableEditor {
+	if (!("navigateHistory" in editor)) {
+		return false;
+	}
+
+	return typeof editor.navigateHistory === "function";
+}
+
+function navigatePromptHistory(
+	editor: RememberClearedEditor,
+	direction: -1 | 1,
+): boolean {
+	if (!isHistoryNavigableEditor(editor)) {
+		return false;
+	}
+
+	editor.navigateHistory(direction);
+	return true;
+}
+
 function setHistory(editor: RememberClearedEditor, history: string[]): void {
 	if (!isHistoryCapableEditor(editor)) {
 		return;
@@ -184,12 +224,7 @@ function buildRememberClearedEditorFactoryImpl(
 			const enhancedEditor = enhanceEditorWithRememberClearedImpl(
 				editor,
 				keybindings,
-				{
-					wrapAutocomplete: options.wrapAutocomplete,
-					onRemember: options.onRemember,
-					bootstrapHistory: options.bootstrapHistory,
-					suppressSubmittedReplay: options.suppressSubmittedReplay,
-				},
+				buildEnhanceOptions(options),
 			);
 			options.onEnhance?.(enhancedEditor);
 			return enhancedEditor;
@@ -200,10 +235,7 @@ function buildRememberClearedEditorFactoryImpl(
 
 		const createdEditor = createRememberClearedEditor(tui, theme, {
 			keybindings,
-			wrapAutocomplete: options.wrapAutocomplete,
-			onRemember: options.onRemember,
-			bootstrapHistory: options.bootstrapHistory,
-			suppressSubmittedReplay: options.suppressSubmittedReplay,
+			...buildEnhanceOptions(options),
 		});
 		if (isRememberClearedEditor(createdEditor)) {
 			options.onEnhance?.(createdEditor);
@@ -231,6 +263,18 @@ function enhanceEditorWithRememberClearedImpl<TEditor extends RememberClearedEdi
 	const baseHandleInput = editor.handleInput.bind(editor);
 	const requestRender = getRequestRender(editor);
 	editor.handleInput = (data: string) => {
+		if (options.historyPrevKey && matchesKey(data, options.historyPrevKey)) {
+			if (navigatePromptHistory(editor, -1)) {
+				return;
+			}
+		}
+
+		if (options.historyNextKey && matchesKey(data, options.historyNextKey)) {
+			if (navigatePromptHistory(editor, 1)) {
+				return;
+			}
+		}
+
 		if (!keybindings.matches(data, "app.clear")) {
 			baseHandleInput(data);
 			return;

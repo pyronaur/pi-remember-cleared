@@ -8,6 +8,7 @@
 - If the editor contains non-whitespace text, the extension pushes that text into the editor history first.
 - Pi then clears the editor normally, so the input can be restored with the normal Up-history flow.
 - `Ctrl+X` copies the current prompt, clears it, and stores it in the same recall history.
+- `Ctrl+Up` and `Ctrl+Down` navigate prompt history directly, without walking through multiline editor rows first.
 - `leader + up` opens a history-search overlay for submitted prompts plus remembered clears and cuts from the current session.
 - Inside history search, `Enter` replaces the current prompt, `Shift+Enter` appends the selected history item, and `c` copies the selected history item.
 - Replacing a non-empty prompt asks for confirmation before overwriting the editor.
@@ -21,6 +22,8 @@ Configure `pi-input-ergonomics` in `~/.pi/agent/settings.json` or `.pi/settings.
 {
 	"pi-input-ergonomics": {
 		"cutKey": "ctrl+x",
+		"historyPrevKey": "ctrl+up",
+		"historyNextKey": "ctrl+down",
 		"inputSaveInSession": true
 	}
 }
@@ -37,6 +40,8 @@ Use `"none"` to disable the cut shortcut:
 ```
 
 Set `"inputSaveInSession": false` to keep clear and cut recall in the live editor history only.
+
+Set `"historyPrevKey"` and `"historyNextKey"` to any key id Pi accepts. Bind them to `"up"` and `"down"` if you want arrow keys to always navigate prompt history. Use `"none"` to disable either shortcut.
 
 ## Compatibility
 

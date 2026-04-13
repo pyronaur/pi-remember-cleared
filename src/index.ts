@@ -3,6 +3,7 @@ import {
 	type ExtensionUIContext,
 	type SessionEntry,
 } from "@mariozechner/pi-coding-agent";
+import type { KeyId } from "@mariozechner/pi-tui";
 import { copyTextToClipboard } from "./clipboard.ts";
 import { registerPromptCutShortcut } from "./cut-shortcut.ts";
 import {
@@ -40,6 +41,8 @@ function installRememberClearedEditor(
 	ctx: RememberClearedContext,
 	options: {
 		setEditor: (editor: RememberClearedEditor) => void;
+		historyPrevKey?: KeyId | undefined;
+		historyNextKey?: KeyId | undefined;
 		wrapAutocomplete?: WrapAutocomplete | undefined;
 		onRemember?: RememberInput | undefined;
 		suppressSubmittedReplay?: boolean | undefined;
@@ -53,6 +56,8 @@ function installRememberClearedEditor(
 
 	composeRememberedSessionEditorComponent(ctx, (previousFactory) => {
 		return buildRememberClearedEditorFactory(previousFactory, {
+			historyPrevKey: options.historyPrevKey,
+			historyNextKey: options.historyNextKey,
 			wrapAutocomplete: options.wrapAutocomplete,
 			onEnhance: options.setEditor,
 			onRemember: options.onRemember,
@@ -96,6 +101,8 @@ export default function piInputErgonomics(pi: ExtensionAPI): void {
 			setEditor: (nextEditor) => {
 				editor = nextEditor;
 			},
+			historyPrevKey: sessionSettings.historyPrevKey,
+			historyNextKey: sessionSettings.historyNextKey,
 			wrapAutocomplete,
 			onRemember,
 			suppressSubmittedReplay: event.reason !== "reload",
