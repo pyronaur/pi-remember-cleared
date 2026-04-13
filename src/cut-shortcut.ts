@@ -6,6 +6,7 @@ import type {
 import type { KeyId } from "@mariozechner/pi-tui";
 
 import {
+	getEditorPromptText,
 	getRequestRender,
 	rememberAndClearInput,
 	type RememberClearedEditor,
@@ -20,7 +21,7 @@ type RegisterPromptCutShortcutDeps = {
 };
 
 function getPromptText(ui: PromptCutUI, editor?: RememberClearedEditor): string {
-	return editor?.getText() ?? ui.getEditorText();
+	return editor ? getEditorPromptText(editor) : ui.getEditorText();
 }
 
 export function registerPromptCutShortcut(

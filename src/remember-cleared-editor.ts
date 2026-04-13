@@ -7,6 +7,7 @@ import type { SessionEditorComponentFactory } from "./session-editor-component.t
 export type RememberClearedEditor = {
 	handleInput: (data: string) => void;
 	getText: () => string;
+	getExpandedText?: () => string;
 	addToHistory: (text: string) => void;
 	setText: (text: string) => void;
 	actionHandlers: Map<string, () => void>;
@@ -245,7 +246,7 @@ function rememberClearedInput(
 	editor: RememberClearedEditor,
 	source: PromptHistorySource = "clear",
 ): string | undefined {
-	const text = editor.getText().trim();
+	const text = getEditorPromptText(editor).trim();
 	if (!text) {
 		return undefined;
 	}
@@ -292,6 +293,10 @@ export function getRequestRender(editor: unknown): (() => void) | undefined {
 	}
 
 	return tui.requestRender.bind(tui);
+}
+
+export function getEditorPromptText(editor: RememberClearedEditor): string {
+	return editor.getExpandedText?.() ?? editor.getText();
 }
 
 export function buildRememberClearedEditorFactory(
