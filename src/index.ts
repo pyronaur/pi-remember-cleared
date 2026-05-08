@@ -2,8 +2,8 @@ import {
 	type ExtensionAPI,
 	type ExtensionUIContext,
 	type SessionEntry,
-} from "@mariozechner/pi-coding-agent";
-import type { KeyId } from "@mariozechner/pi-tui";
+} from "@earendil-works/pi-coding-agent";
+import type { KeyId } from "@earendil-works/pi-tui";
 import { copyTextToClipboard } from "./clipboard.ts";
 import { registerPromptCutShortcut } from "./cut-shortcut.ts";
 import {
@@ -32,7 +32,7 @@ type RememberClearedContext = {
 		getSessionFile?: () => string | undefined;
 		getSessionId?: () => string | undefined;
 	};
-	ui: Pick<ExtensionUIContext, "setEditorComponent">;
+	ui: Pick<ExtensionUIContext, "getEditorComponent" | "setEditorComponent">;
 };
 
 type RememberInput = (text: string, source: PromptHistorySource) => void;

@@ -47,7 +47,7 @@ Set `"historyPrevKey"` and `"historyNextKey"` to any key id Pi accepts. Bind the
 
 - `pi-input-ergonomics` participates in `pi-fzfp`'s editor handshake so both packages can run together.
 - When `pi-input-ergonomics` owns the editor, it applies `pi-fzfp`'s autocomplete wrapper to preserve fuzzy `@file` matching.
-- `pi-input-ergonomics` also composes through the shared session editor store used by `@siddr/pi-shared-qna` extensions such as `pi-skillrefs`.
+- `pi-input-ergonomics` composes through Pi's session editor component store so later editor extensions can wrap the current editor factory.
 
 ## Development
 

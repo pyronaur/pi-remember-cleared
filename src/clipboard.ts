@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { platform } from "node:os";
 
-import { copyToClipboard as piCopyToClipboard } from "@mariozechner/pi-coding-agent";
+import { copyToClipboard as piCopyToClipboard } from "@earendil-works/pi-coding-agent";
 
 type ClipboardDeps = {
 	platform: () => NodeJS.Platform;

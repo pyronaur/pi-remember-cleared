@@ -1,5 +1,5 @@
-import { getAgentDir, SettingsManager } from "@mariozechner/pi-coding-agent";
-import type { KeyId } from "@mariozechner/pi-tui";
+import { getAgentDir, SettingsManager } from "@earendil-works/pi-coding-agent";
+import type { KeyId } from "@earendil-works/pi-tui";
 
 type RawPiInputErgonomicsSettings = {
 	cutKey?: string;

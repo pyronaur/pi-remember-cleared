@@ -125,6 +125,7 @@ function createHistorySearchContext(nextText, cwd) {
 					component.handleInput("\r");
 				}),
 			confirm: async () => true,
+			getEditorComponent() {},
 			getEditorText: () => editorText,
 			notify() {},
 			setEditorComponent() {},

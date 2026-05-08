@@ -1,11 +1,11 @@
-import { CustomEditor, type KeybindingsManager } from "@mariozechner/pi-coding-agent";
+import { CustomEditor, type KeybindingsManager } from "@earendil-works/pi-coding-agent";
 import {
 	type AutocompleteProvider,
 	type EditorTheme,
 	type KeyId,
 	matchesKey,
 	type TUI,
-} from "@mariozechner/pi-tui";
+} from "@earendil-works/pi-tui";
 import type { WrapAutocomplete } from "./pi-fzfp-compat.ts";
 import type { PromptHistorySource, PromptRecallEntry } from "./prompt-history.ts";
 import type { SessionEditorComponentFactory } from "./session-editor-component.ts";
