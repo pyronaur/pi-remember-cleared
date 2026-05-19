@@ -52,7 +52,7 @@ Set `"historyPrevKey"` and `"historyNextKey"` to any key id Pi accepts. Bind the
 ## Development
 
 ```bash
-npm install
+pnpm install
 gate
 ```
 
