@@ -23,6 +23,7 @@ import {
 } from "./remember-cleared-editor.ts";
 import { composeRememberedSessionEditorComponent } from "./session-editor-component.ts";
 import { loadPiInputErgonomicsSettings } from "./settings.ts";
+import { registerUndo } from "./undo.ts";
 
 type RememberClearedContext = {
 	cwd?: string;
@@ -79,6 +80,7 @@ export default function piInputErgonomics(pi: ExtensionAPI): void {
 	const stopPiFzfpCompatibility = registerPiFzfpCompatibility(pi, (nextWrapAutocomplete) => {
 		wrapAutocomplete = nextWrapAutocomplete;
 	});
+	const stopUndo = registerUndo(pi);
 	registerPromptCutShortcut(pi, {
 		cutKey: settings.cutKey,
 		copyText: copyTextToClipboard,
@@ -114,5 +116,6 @@ export default function piInputErgonomics(pi: ExtensionAPI): void {
 		historySearchContext = undefined;
 		stopHistorySearchLeader();
 		stopPiFzfpCompatibility();
+		stopUndo();
 	});
 }

@@ -105,6 +105,7 @@ function createLifecyclePi(sharedEvents) {
 		registerShortcut(key, options) {
 			shortcuts.push({ key, ...options });
 		},
+		registerCommand() {},
 		appendEntry() {},
 		emit(event, data, ctx) {
 			for (const handler of handlers.get(event) ?? []) {
@@ -427,7 +428,7 @@ void test("history search leader subscription is cleaned up on session shutdown 
 		},
 	});
 
-	assert.deepEqual(added.map((entry) => entry.key), ["up"]);
-	await added[0].run();
+	assert.equal(added.filter((entry) => entry.key === "up").length, 1);
+	await added.find((entry) => entry.key === "up").run();
 	assert.equal(secondCtx.getEditorText(), "fresh item");
 });

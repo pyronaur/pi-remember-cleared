@@ -23,9 +23,13 @@ export function createFakeEventBus() {
 
 export function createFakePi() {
 	const shortcuts = [];
+	const commands = new Map();
 	return {
+		commands,
 		events: createFakeEventBus(),
 		shortcuts,
+		on() {},
+		registerCommand: commands.set.bind(commands),
 		registerShortcut(key, options) {
 			shortcuts.push({ key, ...options });
 		},
@@ -42,6 +46,7 @@ export function createPromptHistoryEntry(text, source = "clear") {
 
 export function createUserEntry(text) {
 	return {
+		id: `user:${text}`,
 		type: "message",
 		message: {
 			role: "user",

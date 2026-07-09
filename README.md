@@ -10,6 +10,7 @@
 - `Ctrl+X` copies the current prompt, clears it, and stores it in the same recall history.
 - `Ctrl+Up` and `Ctrl+Down` navigate prompt history directly, without walking through multiline editor rows first.
 - `leader + up` opens a history-search overlay for submitted prompts plus remembered clears and cuts from the current session.
+- `leader + u` runs `/undo`, navigating to the previous user prompt so Pi restores it into the editor.
 - Inside history search, `Enter` replaces the current prompt, `Shift+Enter` appends the selected history item, and `c` copies the selected history item.
 - Replacing a non-empty prompt asks for confirmation before overwriting the editor.
 - Remembered clears and cuts are persisted in the session by default, so they survive Pi restarts without reordering submitted user-message history.
