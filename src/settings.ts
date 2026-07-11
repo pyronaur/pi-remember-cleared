@@ -26,7 +26,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isKeyId(value: string): value is KeyId {
-	return KEY_ID_PATTERN.test(value);
+	if (!KEY_ID_PATTERN.test(value)) {
+		return false;
+	}
+
+	return true;
 }
 
 function normalizeOptionalKey(value: unknown): KeyId | null | undefined {

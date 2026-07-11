@@ -36,9 +36,7 @@ class FakeEditor {
 		},
 	};
 
-	handleInput(data) {
-		this.baseInputs.push(data);
-	}
+	handleInput = (data) => void this.baseInputs.push(data);
 
 	getText() {
 		return this.text;
@@ -106,9 +104,7 @@ void test("clipboard copy uses pbcopy on macOS to avoid native clipboard crashes
 
 	await copyTextToClipboard("hello", {
 		platform: () => "darwin",
-		writeMacClipboard: (text) => {
-			writes.push(text);
-		},
+		writeMacClipboard: (text) => void writes.push(text),
 		copyWithPi: async () => {
 			delegated = true;
 		},
@@ -126,9 +122,7 @@ void test("clipboard copy delegates to Pi outside macOS", async () => {
 		writeMacClipboard: () => {
 			throw new Error("should not call pbcopy path");
 		},
-		copyWithPi: async (text) => {
-			copied.push(text);
-		},
+		copyWithPi: async (text) => void copied.push(text),
 	});
 
 	assert.deepEqual(copied, ["hello"]);
@@ -360,9 +354,7 @@ void test("ctrl+x copies, clears, remembers, and persists through one shortcut s
 
 	registerPromptCutShortcut(pi, {
 		cutKey: "ctrl+x",
-		copyText: async (text) => {
-			copies.push(text);
-		},
+		copyText: async (text) => void copies.push(text),
 		getEditor: () => editor,
 	});
 

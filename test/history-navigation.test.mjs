@@ -15,9 +15,7 @@ class HistoryEditor {
 	baseInputs = [];
 	navigateCalls = [];
 
-	handleInput(data) {
-		this.baseInputs.push(data);
-	}
+	handleInput = (data) => void this.baseInputs.push(data);
 
 	getText() {
 		return this.text;
@@ -29,9 +27,7 @@ class HistoryEditor {
 		this.text = text;
 	}
 
-	navigateHistory(direction) {
-		this.navigateCalls.push(direction);
-	}
+	navigateHistory = (direction) => void this.navigateCalls.push(direction);
 }
 
 function restoreAgentDir(previousAgentDir) {

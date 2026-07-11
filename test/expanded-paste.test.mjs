@@ -75,9 +75,7 @@ void test("ctrl+x copies expanded text when editor contains a large-paste marker
 
 	registerPromptCutShortcut(pi, {
 		cutKey: "ctrl+x",
-		copyText: async (text) => {
-			copies.push(text);
-		},
+		copyText: async (text) => void copies.push(text),
 		getEditor: () => editor,
 	});
 

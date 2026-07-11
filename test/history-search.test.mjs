@@ -234,9 +234,7 @@ void test("history search copies the selected prompt without closing immediately
 			getEntries: () => [createUserEntry("copy me")],
 		},
 	}, {
-		copyText: async (text) => {
-			copies.push(text);
-		},
+		copyText: async (text) => void copies.push(text),
 	});
 
 	assert.deepEqual(copies, ["copy me"]);

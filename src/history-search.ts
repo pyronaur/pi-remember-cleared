@@ -210,9 +210,7 @@ class PromptHistorySearchOverlay {
 		return lines;
 	}
 
-	invalidate(): void {
-		this.searchInput.invalidate();
-	}
+	invalidate = this.searchInput.invalidate.bind(this.searchInput);
 
 	dispose(): void {}
 
